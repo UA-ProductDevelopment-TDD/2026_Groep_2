@@ -16,6 +16,7 @@ Dispatches commands over:
 1. OpenCat WiFi WebSocket (`ws://<BIBOARD_IP>:81`)
 2. Optional USB serial fallback (`/dev/ttyACM0` @ 115200 baud)
 3. Bittle Studio's local simulation API (when BITTLE_STUDIO=1)
+4. Bittle Studio's existing serial connection (when BITTLE_STUDIO_SERIAL=1)
 """
 
 import asyncio
@@ -30,6 +31,7 @@ from typing import Any
 
 import httpx
 import websockets
+from starlette.websockets import WebSocket, WebSocketDisconnect
 
 logger = logging.getLogger("bittle_driver")
 
@@ -115,6 +117,10 @@ class BittleDriver:
         self.biboard_ip = biboard_ip or os.getenv("BIBOARD_IP", "").strip() or None
         self.serial_port = serial_port or os.getenv("BIBOARD_SERIAL_PORT", "").strip() or None
         self.studio_mode = os.getenv("BITTLE_STUDIO") == "1"
+        self.studio_serial_mode = os.getenv("BITTLE_STUDIO_SERIAL") == "1"
+        if self.studio_mode and self.studio_serial_mode:
+            raise ValueError("Choose either BITTLE_STUDIO=1 or BITTLE_STUDIO_SERIAL=1.")
+        self.studio_socket: WebSocket | None = None
         self._last_studio_command: str | None = None
 
         self.on_gait_change = on_gait_change
@@ -130,6 +136,8 @@ class BittleDriver:
 
     @property
     def is_connected(self) -> bool:
+        if self.studio_serial_mode:
+            return self.studio_socket is not None
         return self._connected
 
     @property
@@ -144,6 +152,8 @@ class BittleDriver:
         """Start background connection managers."""
         if self.studio_mode:
             logger.info("Bittle Studio is the motion target (http://127.0.0.1:8765).")
+        elif self.studio_serial_mode:
+            logger.info("Waiting for Bittle Studio's serial relay.")
         elif self.biboard_ip:
             self._ws_task = asyncio.create_task(self._wifi_ws_loop())
         elif self.serial_port and os.path.exists(self.serial_port):
@@ -153,7 +163,7 @@ class BittleDriver:
 
     def connect_ip(self, ip: str) -> None:
         """Dynamically attach or switch to BiBoard IP discovered via HTTP sensor telemetry."""
-        if self.studio_mode:
+        if self.studio_mode or self.studio_serial_mode:
             return
         clean_ip = ip.strip()
         if not clean_ip or clean_ip in ("127.0.0.1", "::1"):
@@ -229,12 +239,18 @@ class BittleDriver:
             await self._send_studio_command(cmd_clean)
             return
 
+        if self.studio_serial_mode:
+            if self.studio_socket is not None:
+                try:
+                    await self.studio_socket.send_json(self._command_group(cmd_clean))
+                except (WebSocketDisconnect, OSError, RuntimeError) as exc:
+                    logger.warning("Bittle Studio serial relay send failed: %s", exc)
+            return
+
         # 1. Send via WebSocket if available (using OpenCat JSON command group format)
         if self._ws and self._connected:
             try:
-                task_id = f"cmd_{int(time.monotonic() * 1000)}"
-                json_payload = json.dumps({"type": "command", "taskId": task_id, "commands": [cmd_clean]})
-                await self._ws.send(json_payload)
+                await self._ws.send(json.dumps(self._command_group(cmd_clean)))
             except (websockets.exceptions.WebSocketException, OSError) as exc:
                 logger.warning("BiBoard WS send failed: %s", exc)
 
@@ -244,6 +260,11 @@ class BittleDriver:
                 self._serial.write(f"{cmd_clean}\n".encode("ascii"))
             except (OSError, RuntimeError) as exc:
                 logger.warning("BiBoard Serial send failed: %s", exc)
+
+    @staticmethod
+    def _command_group(command: str) -> dict:
+        task_id = f"cmd_{int(time.monotonic() * 1000)}"
+        return {"type": "command", "taskId": task_id, "commands": [command]}
 
     async def _send_studio_command(self, command: str) -> None:
         self._last_studio_command = None

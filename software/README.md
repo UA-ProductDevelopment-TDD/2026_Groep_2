@@ -68,6 +68,16 @@ software/.venv/bin/python software/camera_sim/simulator.py --push ws://<MAIN_SER
 
 De VR-portal blijft het camerabeeld van de prototypeserver tonen. Volg de beweging van de gesimuleerde hond in het Bittle Studio-venster. Zonder `BITTLE_STUDIO=1` gebruikt de server de gewone robotverbinding.
 
+### Fysieke Bittle bedienen via de seriële verbinding van Studio
+
+Voeg lokaal onderaan `app/web/index.html` van Bittle Studio, vóór `</body>`, deze regel toe:
+
+```html
+<script defer src="http://127.0.0.1:8000/static/studio-serial.js"></script>
+```
+
+Start de prototypeserver met `BITTLE_STUDIO_SERIAL=1 bash software/run_prototype.sh`. Herlaad Bittle Studio op dezelfde laptop, verbind via **Bluetooth / USB serial** en laat het Studio-tabblad open. De VR-portal gebruikt dezelfde thumbstick- en knopmapping voor de fysieke Bittle. Studio toont de opdrachten in de seriële monitor.
+
 ---
 
 ## Heat sensor on the dog (BiBoard) -> dashboard over WiFi
