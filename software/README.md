@@ -45,6 +45,20 @@ Quick prototype for testing WiFi camera video streaming into the main FastAPI se
 
 ### Quick Start (One Command)
 
+Start op de Fedora-laptop vanuit de reporoot de VR-portal en Bittle Studio als gebruikersservices:
+
+```sh
+./software/start_vr.sh        # Fysieke Bittle via Bluetooth / USB serial in Studio
+./software/start_vr.sh --sim  # Alleen de gesimuleerde Bittle
+./software/stop_vr.sh         # VR-portal, eventuele camerasimulator en Studio afsluiten
+```
+
+Kies één startcommando. Gebruik het stopscript voordat je van modus wisselt. Het startscript gebruikt standaard de Bittle Studio-checkout naast deze repo. Met `BITTLE_STUDIO_DIR` kun je een ander pad opgeven. Voor fysieke besturing moet de seriële Studio-hook hieronder eenmalig geïnstalleerd zijn en moet je de robot in de browser verbinden.
+
+De services blijven draaien als de terminal sluit. Het startscript toont het huidige HTTPS-adres voor de Quest en opent Studio in de standaardbrowser wanneer het een nieuwe Studio-service start vanuit de desktop. Als de laptop van IP-adres verandert, start de services opnieuw zodat de portal een passend certificaat kan kiezen. Poorten van eerder handmatig gestarte processen moeten vrij zijn voordat de scripts de services kunnen starten.
+
+Voor de prototypeserver op de voorgrond:
+
 ```sh
 bash software/run_prototype.sh
 ```

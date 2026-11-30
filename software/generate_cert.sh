@@ -3,10 +3,11 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CERT_DIR="${REPO_ROOT}/certs"
+CERT_DIR="${1:-${REPO_ROOT}/certs}"
+umask 077
 mkdir -p "${CERT_DIR}"
 
-LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || echo '127.0.0.1')"
+LAN_IP="${2:-$(hostname -I 2>/dev/null | awk '{print $1}' || true)}"
 if [[ -z "${LAN_IP}" ]]; then
   LAN_IP="127.0.0.1"
 fi
