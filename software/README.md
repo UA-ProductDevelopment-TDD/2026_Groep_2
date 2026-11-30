@@ -60,6 +60,14 @@ To run the camera simulator on another laptop/device over WiFi and stream to the
 software/.venv/bin/python software/camera_sim/simulator.py --push ws://<MAIN_SERVER_IP>:8000/ws/camera
 ```
 
+### VR-besturing oefenen met Bittle Studio
+
+1. Start de volledige Bittle Studio op dezelfde laptop en open de simulatie op `http://127.0.0.1:8765/`.
+2. Start de prototypeserver vanuit de reporoot met `BITTLE_STUDIO=1 bash software/run_prototype.sh`.
+3. Open het HTTPS-adres van de portal en kies **Enter VR**. De thumbstick en controllerknoppen sturen nu de hond in Bittle Studio. Zorg dat de hoofdrobot in Studio vrij kan bewegen als je hem door de scène wilt laten lopen.
+
+De VR-portal blijft het camerabeeld van de prototypeserver tonen. Volg de beweging van de gesimuleerde hond in het Bittle Studio-venster. Zonder `BITTLE_STUDIO=1` gebruikt de server de gewone robotverbinding.
+
 ---
 
 ## Heat sensor on the dog (BiBoard) -> dashboard over WiFi
