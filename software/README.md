@@ -2,6 +2,31 @@
 
 Firmware and code that drives the add-on.
 
+## Livebeeld met de Seeed XIAO ESP32-S3 Sense
+
+### Firmware uploaden
+
+1. Klik de Sense-uitbreiding met de camera op de XIAO, sluit de wifi-antenne aan en verbind de XIAO met de laptop via een USB-datakabel.
+2. Kopieer `software/firmware/xiao_camera/secrets.example.h` naar `secrets.h` in dezelfde map. Vul de naam en het wachtwoord van het 2,4 GHz-netwerk in. Verbind de laptop en de XIAO met hetzelfde netwerk. Gebruik bijvoorbeeld een eigen router of hotspot.
+3. Open [xiao_camera.ino](firmware/xiao_camera/xiao_camera.ino) in de Arduino IDE. Selecteer **XIAO_ESP32S3** uit **esp32 by Espressif Systems** en zet **PSRAM** op **OPI PSRAM** en **USB CDC On Boot** op **Enabled**. Upload naar de USB-poort van de XIAO. De pinnen en PSRAM-instellingen staan in de [camerahandleiding van Seeed](https://wiki.seeedstudio.com/xiao_esp32s3_camera_usage/) en het [Espressif-voorbeeld](https://github.com/espressif/arduino-esp32/blob/master/libraries/ESP32/examples/Camera/CameraWebServer/camera_pins.h).
+4. Open de seriële monitor op **115200 baud** en druk desnoods op RESET. Kopieer het IP-adres uit de regel `Camera stream: http://…:81/stream`.
+
+Hetzelfde kan met Arduino CLI. Vervang `<usb-poort>` door de poort die `arduino-cli board list` voor de XIAO toont.
+
+```sh
+arduino-cli compile --upload -p '<usb-poort>' --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi software/firmware/xiao_camera
+arduino-cli monitor -p '<usb-poort>' -c baudrate=115200
+```
+
+### Livebeeld testen
+
+1. Maak of bewerk `.env` in de reporoot. Voeg `CAMERA_IP='<camera-ip>'` toe met het adres uit de seriële monitor. `.env` gebruikt Bash-toewijzingen. `.env` en `secrets.h` worden door Git genegeerd.
+2. Start het prototype met `bash software/run_prototype.sh` vanuit de reporoot. Het script gebruikt de XIAO zodra `CAMERA_IP` of `CAMERA_STREAM_URL` is ingesteld. Zonder cameraconfiguratie start de lokale simulator met synthetisch beeld.
+3. Open op de laptop `http://localhost:8000/`. Beweeg de camera en controleer of het beeld en de camerastatus volgen. Open op de gsm `http://<laptop-ip>:8000/` en op de Quest 3 `https://<laptop-ip>:8443/` met een vertrouwd lokaal certificaat. Open beide tegelijk om te controleren of ze hetzelfde livebeeld zien.
+4. Onderbreek de USB-voeding van de XIAO. De camerastatus valt na ongeveer drie seconden weg. Sluit de XIAO opnieuw aan. Het beeld hoort automatisch terug te keren zolang het IP-adres gelijk blijft. Reserveer indien mogelijk het IP-adres in de router.
+
+Je kunt het livebeeld testen met alleen de XIAO en de laptop. De MLX90614 blijft aangesloten op het BiBoard en stuurt de temperatuur apart door.
+
 ## Video Stream & WebXR Server Prototype
 
 Quick prototype for testing WiFi camera video streaming into the main FastAPI server and out to both a 2D web browser and a Meta Quest 2 WebXR VR session.
@@ -21,13 +46,13 @@ Quick prototype for testing WiFi camera video streaming into the main FastAPI se
 ### Quick Start (One Command)
 
 ```sh
-./software/run_prototype.sh
+bash software/run_prototype.sh
 ```
 
-This automatically generates self-signed HTTPS certificates in `certs/` (required for WebXR on Meta Quest 2) and launches:
+This requires Python 3.11 or newer. It generates local HTTPS certificates in `certs/` for WebXR and launches:
 1. **Main Server (HTTP):** `http://<laptop-ip>:8000`
 2. **Main Server (HTTPS for Meta Quest 2 WebXR):** `https://<laptop-ip>:8443`
-3. **Camera Simulator:** `http://<laptop-ip>:8081/stream` (pushing live frames to the main server)
+3. **Camera Simulator** (when no camera is configured): `http://<laptop-ip>:8081/stream` (pushing live frames to the main server)
 
 To run the camera simulator on another laptop/device over WiFi and stream to the main server:
 

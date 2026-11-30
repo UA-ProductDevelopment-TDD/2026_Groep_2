@@ -28,6 +28,7 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 22 | 2026-11-09 | Uitschakelen van Bluetooth (BLE en Classic SSP) in BiBoard OpenCat-firmware | Marshall wordt volledig via WiFi WebSocket bestuurd. Het deactiveren van dubbele Bluetooth-stacks spaart >80 KB RAM en voorkomt WiFi-radio interferentie en resets. |
 
 | 23 | 2026-11-30 | Rijcommando verloopt na 500 ms zonder vernieuwing. De server stopt bij verlies van de actieve besturingsverbinding. | De robot stopt ook als het loslaatbericht verloren gaat. Een kijker die wegvalt onderbreekt de bestuurder niet. Het BiBoard geeft een enkel balanscommando voorrang op een actieve WebSocket-taak. |
+| 24 | 2026-11-30 | De XIAO levert JPEG op VGA-resolutie (640 × 480) via HTTP MJPEG op poort 81. De prototypeserver haalt één stream op en geeft kijkers telkens het nieuwste beeld. | Sluit aan op de bestaande video-interface en het poortnummer van het Espressif-voorbeeld. VGA houdt de WiFi-belasting beperkt voor de eerste praktijktest. Warmtemetingen lopen via het BiBoard (beslissing #20). |
 
 ## Nog te beslissen
 

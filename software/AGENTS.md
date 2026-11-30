@@ -50,15 +50,11 @@ Bewust nog niet opgelost. Pak ze op voor het prototype de basis van de eindversi
 
 **Kleinere punten:**
 
-- Pull-modus: de sensor wordt opgevraagd per stuk van 4 KB zolang `frame_seq % 10 == 0`, dus meerdere keren per frame, en dat houdt de stream op. De JPEG-parser loopt vast als er een `FFD9` vóór `FFD8` in de buffer staat.
-- Bij `CAMERA_IP` gebruikt de server poort `8081` (de simulator). De CameraWebServer van de ESP32 streamt meestal op `:81/stream`.
-- `except TimeoutError` rond `asyncio.wait_for` werkt pas vanaf Python 3.11. Zet de minimumversie in de README.
-- Een trage VR-client vertraagt de camera-ingest, want frames worden na elkaar verstuurd.
 - Afwijkingen van de afspraken, vast te leggen in `docs/beslissingen.md` of recht te zetten: geen Docker, poorten 8000/8443 in plaats van 443, en een `openssl`-certificaat in plaats van `mkcert`.
 - In de code en de docs staat "Meta Quest 2"; we hebben een Quest 3.
 - Three.js komt van unpkg (CDN) en werkt dus niet op een netwerk zonder internet.
 - Het testdashboard (`server/static/`) overlapt met de webapp van het UI-team.
-- De camerasimulator downloadt standaard een YouTube-video met `yt-dlp`. Beter is standaard `synthetic`.
+- De losse camerasimulator kan een YouTube-video downloaden met `yt-dlp`. De prototypelauncher kiest standaard `synthetic`.
 - De scripts zijn bash (`hostname -I`, `.venv/bin`) en werken niet zomaar op Windows.
 - Na te kijken op de hardware: of de WebSocket van OpenCat op poort 81 ruwe tekstcommando's zoals `kwkF` aanvaardt, zoals `bittle_driver.py` ze nu verstuurt.
 

@@ -4,7 +4,7 @@ Marshall (Bittle X Add-on) Main Bridge Server.
 Responsibilities:
 1. Accept a live camera video stream + MLX90614 thermal readings over WiFi:
    - Push mode: WebSocket `/ws/camera` or HTTP `POST /api/camera/frame`
-   - Pull mode: Pulls MJPEG stream from `CAMERA_STREAM_URL` (or `http://<CAMERA_IP>:8081/stream`)
+   - Pull mode: Pulls MJPEG stream from `CAMERA_STREAM_URL` (or `http://<CAMERA_IP>:81/stream`)
 2. Serve the Web + WebXR (VR) application at `/`
 3. Broadcast the video stream to browsers & VR headsets via:
    - `GET /stream` (multipart MJPEG stream per `docs/interfaces.md`)
@@ -39,6 +39,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 
 STATIC_DIR = Path(__file__).parent / "static"
+MAX_CAMERA_FRAME_BYTES = 1024 * 1024
 
 
 class StreamState:
@@ -69,9 +70,6 @@ class StreamState:
 
         # Connected browser / VR clients on /ws
         self.clients: set[WebSocket] = set()
-        # Subset of clients that requested binary JPEG frames over /ws (for low-latency WebXR)
-        self.vr_frame_clients: set[WebSocket] = set()
-
     @property
     def camera_connected(self) -> bool:
         return (time.monotonic() - self.last_frame_time) < 3.0
@@ -206,20 +204,19 @@ async def broadcast_json(payload: dict) -> None:
             stale.append(ws)
     for ws in stale:
         state.clients.discard(ws)
-        state.vr_frame_clients.discard(ws)
 
 
-async def broadcast_binary_frame(jpeg_bytes: bytes) -> None:
-    if not state.vr_frame_clients:
+async def send_subscribed_frames(ws: WebSocket) -> None:
+    """Let each viewer send at its own pace, skipping frames it missed."""
+    last_sent_seq = 0
+    try:
+        while True:
+            if state.frame_seq == last_sent_seq:
+                await state.frame_event.wait()
+            last_sent_seq = state.frame_seq
+            await ws.send_bytes(state.latest_jpeg)
+    except (WebSocketDisconnect, RuntimeError, OSError):
         return
-    stale: list[WebSocket] = []
-    for ws in list(state.vr_frame_clients):
-        try:
-            await ws.send_bytes(jpeg_bytes)
-        except (WebSocketDisconnect, RuntimeError, ConnectionResetError, OSError):
-            stale.append(ws)
-    for ws in stale:
-        state.vr_frame_clients.discard(ws)
 
 
 async def telemetry_loop() -> None:
@@ -259,47 +256,50 @@ async def telemetry_loop() -> None:
             )
 
 
-async def camera_pull_loop(stream_url: str, sensor_url: str | None) -> None:
-    """
-    Optional PULL mode: pull multipart MJPEG stream from an ESP32/simulator HTTP endpoint
-    if no camera is actively pushing to `/ws/camera`.
-    """
-    print(f"[SERVER] Camera PULL loop configured for {stream_url}")
+async def camera_pull_loop(stream_url: str) -> None:
+    """Receive one MJPEG stream and publish complete JPEG frames to viewers."""
+    print("[SERVER] Camera MJPEG pull configured")
     async with httpx.AsyncClient(timeout=5.0) as client:
         while True:
-            # Skip pulling if a camera is already pushing frames via WebSocket/HTTP
-            if state.camera_connected:
-                await asyncio.sleep(1.0)
-                continue
-
             try:
                 async with client.stream("GET", stream_url) as resp:
-                    buffer = b""
-                    async for chunk in resp.aiter_bytes(chunk_size=4096):
-                        buffer += chunk
-                        start = buffer.find(b"\xff\xd8")
-                        end = buffer.find(b"\xff\xd9")
-                        if start != -1 and end != -1 and end > start:
-                            jpeg = buffer[start : end + 2]
-                            buffer = buffer[end + 2 :]
-                            state.update_frame(jpeg)
-                            await broadcast_binary_frame(jpeg)
+                    resp.raise_for_status()
+                    buffer = bytearray()
+                    async for chunk in resp.aiter_bytes():
+                        buffer.extend(chunk)
+                        while buffer:
+                            start = buffer.find(b"\xff\xd8")
+                            if start == -1:
+                                # The start marker can straddle two chunks.
+                                del buffer[:-1]
+                                break
+                            del buffer[:start]
+                            end = buffer.find(b"\xff\xd9", 2)
+                            if end == -1 and len(buffer) <= MAX_CAMERA_FRAME_BYTES:
+                                break
+                            if end == -1 or end + 2 > MAX_CAMERA_FRAME_BYTES:
+                                # Discard the oversized frame's start and resynchronize.
+                                del buffer[:2]
+                                continue
+                            state.update_frame(bytes(buffer[:end + 2]))
+                            del buffer[:end + 2]
+            except (httpx.HTTPError, OSError) as exc:
+                print(f"[SERVER] Camera stream interrupted ({type(exc).__name__})")
+            await asyncio.sleep(2.0)
 
-                        if sensor_url and state.frame_seq % 10 == 0:
-                            try:
-                                sresp = await client.get(sensor_url, timeout=1.0)
-                                if sresp.status_code == 200:
-                                    sdata = sresp.json()
-                                    state.update_thermal(
-                                        sdata.get("temperature", 22.5),
-                                        sdata.get("ambient", 22.5),
-                                    )
-                            except (httpx.HTTPError, ValueError):
-                                pass
-            except asyncio.CancelledError:
-                break
-            except (httpx.HTTPError, OSError):
-                await asyncio.sleep(2.0)
+
+async def camera_sensor_pull_loop(sensor_url: str) -> None:
+    """Poll the optional simulator sensor independently of the video stream."""
+    async with httpx.AsyncClient(timeout=1.0) as client:
+        while True:
+            try:
+                response = await client.get(sensor_url)
+                response.raise_for_status()
+                data = response.json()
+                state.update_thermal(float(data["temperature"]), float(data["ambient"]))
+            except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                pass
+            await asyncio.sleep(0.25)
 
 
 async def simulate_extinguish_routine() -> None:
@@ -349,20 +349,21 @@ async def lifespan(_app: FastAPI):
             await driver.stop()
             for task in _background_tasks:
                 task.cancel()
+            await asyncio.gather(*_background_tasks, return_exceptions=True)
             _background_tasks.clear()
 
 
 def _start_camera_pull() -> None:
-
     camera_ip = os.getenv("CAMERA_IP", "").strip()
     stream_url = os.getenv("CAMERA_STREAM_URL", "").strip()
     sensor_url = os.getenv("CAMERA_SENSOR_URL", "").strip()
     if not stream_url and camera_ip:
-        stream_url = f"http://{camera_ip}:8081/stream"
-        sensor_url = f"http://{camera_ip}:8081/sensor"
+        stream_url = f"http://{camera_ip}:81/stream"
 
     if stream_url:
-        _background_tasks.append(asyncio.create_task(camera_pull_loop(stream_url, sensor_url or None)))
+        _background_tasks.append(asyncio.create_task(camera_pull_loop(stream_url)))
+        if sensor_url:
+            _background_tasks.append(asyncio.create_task(camera_sensor_pull_loop(sensor_url)))
 
 
 app = FastAPI(title="Marshall Bittle X Server", lifespan=lifespan)
@@ -430,7 +431,6 @@ async def post_camera_frame(request: Request):
     body = await request.body()
     if body:
         state.update_frame(body)
-        await broadcast_binary_frame(body)
         return JSONResponse({"ok": True, "seq": state.frame_seq})
     return JSONResponse({"ok": False}, status_code=400)
 
@@ -475,9 +475,7 @@ async def ws_camera_ingest(ws: WebSocket):
             if msg.get("type") == "websocket.disconnect":
                 break
             if msg.get("bytes"):
-                jpeg = msg["bytes"]
-                state.update_frame(jpeg)
-                await broadcast_binary_frame(jpeg)
+                state.update_frame(msg["bytes"])
             elif msg.get("text"):
                 try:
                     data = json.loads(msg["text"])
@@ -508,6 +506,7 @@ async def ws_client(ws: WebSocket):
     global control_client, drive_deadline
     await ws.accept()
     state.clients.add(ws)
+    frame_task: asyncio.Task | None = None
     try:
         # Send immediate initial status
         await ws.send_text(
@@ -538,9 +537,13 @@ async def ws_client(ws: WebSocket):
             msg_type = msg.get("type")
             if msg_type == "subscribe_frames":
                 if msg.get("enabled", True):
-                    state.vr_frame_clients.add(ws)
-                else:
-                    state.vr_frame_clients.discard(ws)
+                    if frame_task is None or frame_task.done():
+                        frame_task = asyncio.create_task(send_subscribed_frames(ws))
+                elif frame_task is not None:
+                    frame_task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await frame_task
+                    frame_task = None
                 continue
 
             async with control_lock:
@@ -582,7 +585,10 @@ async def ws_client(ws: WebSocket):
         pass
     finally:
         state.clients.discard(ws)
-        state.vr_frame_clients.discard(ws)
+        if frame_task is not None:
+            frame_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await frame_task
         async with control_lock:
             if control_client is ws:
                 await stop_control()

@@ -12,16 +12,21 @@ Status: **werkend prototype** (getest met Meta Quest 2, BiBoard V1, MLX90614 en 
 | Browser naar camerabeeld | MJPEG via de server | `https://<laptop-ip>:8443/stream` |
 | Server naar BiBoard | WebSocket (OpenCat-firmware) | `ws://<BIBOARD_IP>:81` (of seriële fallback `/dev/ttyACM0`) |
 | BiBoard naar server | HTTP POST (warmtetelemetrie) | `http://<laptop-ip>:8000/api/sensor` (4 Hz) |
-| Server naar XIAO | HTTP / WS (MJPEG-stream + warmtedata) | `http://<CAMERA_IP>:8081/stream` of `ws://<laptop-ip>:8000/ws/camera` |
+| Server naar XIAO | HTTP (MJPEG) | `http://<CAMERA_IP>:81/stream` |
+| Camerasimulator naar server | WebSocket (JPEG en gesimuleerde warmtedata) | `ws://<laptop-ip>:8000/ws/camera` |
 
 De IP-adressen kunnen worden ingesteld via omgevingsvariabelen of `.env` (nooit committen):
 
 ```
-BIBOARD_IP=172.20.10.4
+BIBOARD_IP='<biboard-ip>'
 BIBOARD_SERIAL_PORT=/dev/ttyACM0
-CAMERA_IP=172.20.10.x
+CAMERA_IP='<camera-ip>'
 ```
 *Opmerking:* Indien `BIBOARD_IP` niet vooraf is ingesteld, ontdekt de server het IP-adres van de hond automatisch via inkomende telemetrie op `POST /api/sensor`!
+
+De XIAO levert JPEG-frames als `multipart/x-mixed-replace` met `Content-Type: image/jpeg` en `Content-Length` per deel. De server opent één verbinding naar de camera en verdeelt de beelden onder de kijkers. De MLX90614 stuurt zijn eigen metingen via het BiBoard.
+
+`CAMERA_STREAM_URL` heeft voorrang op `CAMERA_IP`. Voor een simulator in pull-modus gebruik je `CAMERA_STREAM_URL='http://<sim-ip>:8081/stream'` en desgewenst `CAMERA_SENSOR_URL='http://<sim-ip>:8081/sensor'`. Bij een ingestelde camera start `run_prototype.sh` geen lokale simulator.
 
 ## Browser en server (WSS, JSON)
 
