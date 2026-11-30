@@ -15,7 +15,7 @@ gait and action commands based on Bittle Studio (catalog.js & bittle_link.py):
 Dispatches commands over:
 1. OpenCat WiFi WebSocket (`ws://<BIBOARD_IP>:81`)
 2. Optional USB serial fallback (`/dev/ttyACM0` @ 115200 baud)
-3. Simulated virtual robot fallback (when no hardware connection is active)
+3. Bittle Studio's local simulation API (when BITTLE_STUDIO=1)
 """
 
 import asyncio
@@ -28,6 +28,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import httpx
 import websockets
 
 logger = logging.getLogger("bittle_driver")
@@ -113,6 +114,8 @@ class BittleDriver:
     ):
         self.biboard_ip = biboard_ip or os.getenv("BIBOARD_IP", "").strip() or None
         self.serial_port = serial_port or os.getenv("BIBOARD_SERIAL_PORT", "").strip() or None
+        self.studio_mode = os.getenv("BITTLE_STUDIO") == "1"
+        self._last_studio_command: str | None = None
 
         self.on_gait_change = on_gait_change
         self.current_mapping = DriveMapping("kbalance", MOTION_NAMES["kbalance"])
@@ -139,7 +142,9 @@ class BittleDriver:
 
     async def start(self) -> None:
         """Start background connection managers."""
-        if self.biboard_ip:
+        if self.studio_mode:
+            logger.info("Bittle Studio is the motion target (http://127.0.0.1:8765).")
+        elif self.biboard_ip:
             self._ws_task = asyncio.create_task(self._wifi_ws_loop())
         elif self.serial_port and os.path.exists(self.serial_port):
             self._init_serial()
@@ -148,6 +153,8 @@ class BittleDriver:
 
     def connect_ip(self, ip: str) -> None:
         """Dynamically attach or switch to BiBoard IP discovered via HTTP sensor telemetry."""
+        if self.studio_mode:
+            return
         clean_ip = ip.strip()
         if not clean_ip or clean_ip in ("127.0.0.1", "::1"):
             return
@@ -211,12 +218,16 @@ class BittleDriver:
                 await asyncio.sleep(3.0)
 
     async def send_command(self, cmd: str) -> None:
-        """Send an OpenCat command (e.g. 'kwkF', 'kbalance', 'ksit') via WebSocket or Serial."""
+        """Send an OpenCat command to the selected motion target."""
         cmd_clean = cmd.strip()
         if not cmd_clean:
             return
 
         logger.info("Bittle TX -> %s (%s)", cmd_clean, MOTION_NAMES.get(cmd_clean, ""))
+
+        if self.studio_mode:
+            await self._send_studio_command(cmd_clean)
+            return
 
         # 1. Send via WebSocket if available (using OpenCat JSON command group format)
         if self._ws and self._connected:
@@ -234,6 +245,25 @@ class BittleDriver:
             except (OSError, RuntimeError) as exc:
                 logger.warning("BiBoard Serial send failed: %s", exc)
 
+    async def _send_studio_command(self, command: str) -> None:
+        self._last_studio_command = None
+        try:
+            async with httpx.AsyncClient(
+                base_url="http://127.0.0.1:8765", timeout=0.3, trust_env=False
+            ) as client:
+                response = await client.post("/api/skill", json={"command": command})
+                response.raise_for_status()
+                if not response.json().get("simulated"):
+                    logger.warning("Bittle Studio did not simulate %s", command)
+                    return
+                if command != "kbalance":
+                    response = await client.post("/api/command", json={"action": "run", "value": True})
+                    response.raise_for_status()
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("Bittle Studio command %s failed: %s", command, exc)
+            return
+        self._last_studio_command = command
+
     async def update_drive(self, x: float, y: float, turbo: bool = False) -> DriveMapping:
         """
         Update driving state from joystick (x, y) coordinates.
@@ -245,10 +275,12 @@ class BittleDriver:
         if mapping.command != "kbalance" and self.is_sitting:
             self.is_sitting = False
 
-        if mapping.command != self.current_mapping.command or mapping.turbo != self.current_mapping.turbo:
+        changed = mapping != self.current_mapping
+        retry_studio = self.studio_mode and mapping.command != self._last_studio_command
+        if changed or retry_studio:
             self.current_mapping = mapping
             await self.send_command(mapping.command)
-            if self.on_gait_change:
+            if changed and self.on_gait_change:
                 self.on_gait_change(mapping)
 
         return mapping
