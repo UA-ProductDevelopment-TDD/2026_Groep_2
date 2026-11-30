@@ -494,6 +494,33 @@ async def ws_camera_ingest(ws: WebSocket):
         print("[SERVER] Camera stream disconnected")
 
 
+@app.websocket("/ws/studio-serial")
+async def ws_studio_serial(ws: WebSocket):
+    """Attach the real serial writer owned by the local Studio browser."""
+    if (
+        not driver.studio_serial_mode
+        or not ws.client
+        or ws.client.host not in ("127.0.0.1", "::1")
+        or ws.headers.get("origin") not in ("http://127.0.0.1:8765", "http://localhost:8765")
+    ):
+        await ws.close(code=1008)
+        return
+
+    async with control_lock:
+        if driver.studio_socket is not None:
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        driver.studio_socket = ws
+    try:
+        while (await ws.receive())["type"] != "websocket.disconnect":
+            pass
+    finally:
+        async with control_lock:
+            driver.studio_socket = None
+            await stop_control()
+
+
 @app.websocket("/ws")
 async def ws_client(ws: WebSocket):
     """
@@ -549,6 +576,8 @@ async def ws_client(ws: WebSocket):
             async with control_lock:
                 if msg_type == "stop":
                     await stop_control()
+                    continue
+                if driver.studio_serial_mode and not driver.is_connected:
                     continue
                 if state.extinguish_task and not state.extinguish_task.done():
                     continue

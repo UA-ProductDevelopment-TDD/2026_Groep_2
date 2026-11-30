@@ -12,6 +12,7 @@ Status: **werkend prototype** (getest met Meta Quest 2, BiBoard V1, MLX90614 en 
 | Browser naar camerabeeld | MJPEG via de server | `https://<laptop-ip>:8443/stream` |
 | Server naar BiBoard | WebSocket (OpenCat-firmware) | `ws://<BIBOARD_IP>:81` (of seriële fallback `/dev/ttyACM0`) |
 | Server naar Bittle Studio (optioneel) | Lokale HTTP-API (OpenCat-commando's) | `http://127.0.0.1:8765/api/skill` |
+| Server naar de seriële verbinding van Bittle Studio (optioneel) | Lokale WebSocket (OpenCat-commando's) | `ws://127.0.0.1:8000/ws/studio-serial` |
 | BiBoard naar server | HTTP POST (warmtetelemetrie) | `http://<laptop-ip>:8000/api/sensor` (4 Hz) |
 | Server naar XIAO | HTTP (MJPEG) | `http://<CAMERA_IP>:81/stream` |
 | Camerasimulator naar server | WebSocket (JPEG en gesimuleerde warmtedata) | `ws://<laptop-ip>:8000/ws/camera` |
@@ -107,6 +108,13 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 - Met `BITTLE_STUDIO=1` bestuurt de server uitsluitend de hoofdrobot in de lokale Bittle Studio. Dit schakelt de WebSocket- en seriële verbinding met het BiBoard en automatische IP-detectie uit. Sensor- en cameragegevens blijven beschikbaar.
 - De server stuurt hetzelfde OpenCat-commando via `POST /api/skill` met body `{ "command": "kwkF" }`. Bittle Studio bevestigt de opdracht met `simulated: true`. Bij beweging hervat de server de fysicasimulatie via `POST /api/command` met body `{ "action": "run", "value": true }`.
 - Loslaten, stoppen, verlies van de actieve verbinding en de rijtimeout gebruiken ook in Studio het bestaande balanscommando `kbalance`.
+
+### Fysieke Bittle aansturen via Studio
+
+- Met `BITTLE_STUDIO_SERIAL=1` biedt de server `/ws/studio-serial` aan. Alleen een lokaal Studio-tabblad (`http://127.0.0.1:8765` of `http://localhost:8765`) kan deze WebSocket openen. Er is één actieve Studio-verbinding tegelijk.
+- Studio opent de WebSocket wanneer het een echte seriële verbinding heeft en stuurt de ontvangen OpenCat-commandogroepen naar dezelfde poort als zijn eigen console. Het berichtformaat is hetzelfde als voor de BiBoard-WebSocket. De server verwerkt de besturing pas wanneer Studio is verbonden.
+- Deze modus gebruikt uitsluitend de seriële verbinding van Studio. `BITTLE_STUDIO=1`, automatische IP-detectie en directe BiBoard-aansturing zijn in deze modus uitgeschakeld.
+- De rijtimeout en noodstop sturen `kbalance` via Studio. Bij verlies van de WebSocket vraagt Studio de balanshouding aan zolang de seriële poort beschikbaar is. Een weggevallen Bluetooth-link kan geen stopcommando ontvangen.
 
 ## Server en Warmtesensor (MLX90614)
 

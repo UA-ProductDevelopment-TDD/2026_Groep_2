@@ -30,6 +30,7 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 23 | 2026-11-30 | Rijcommando verloopt na 500 ms zonder vernieuwing. De server stopt bij verlies van de actieve besturingsverbinding. | De robot stopt ook als het loslaatbericht verloren gaat. Een kijker die wegvalt onderbreekt de bestuurder niet. Het BiBoard geeft een enkel balanscommando voorrang op een actieve WebSocket-taak. |
 | 24 | 2026-11-30 | De XIAO levert JPEG op VGA-resolutie (640 × 480) via HTTP MJPEG op poort 81. De prototypeserver haalt één stream op en geeft kijkers telkens het nieuwste beeld. | Sluit aan op de bestaande video-interface en het poortnummer van het Espressif-voorbeeld. VGA houdt de WiFi-belasting beperkt voor de eerste praktijktest. Warmtemetingen lopen via het BiBoard (beslissing #20). |
 | 25 | 2026-11-30 | De prototypeserver stuurt OpenCat-commando's naar de lokale Bittle Studio wanneer `BITTLE_STUDIO=1`. | Dezelfde VR-besturing en rijtimeout werken met de PyBullet-simulatie. In deze modus stuurt de server uitsluitend de simulatie aan, ook als een BiBoard telemetrie instuurt. |
+| 26 | 2026-11-30 | De prototypeserver kan via `BITTLE_STUDIO_SERIAL=1` OpenCat-commando's doorsturen naar de seriële verbinding van een lokaal Bittle Studio-tabblad. | Zo kan de VR-portal dezelfde fysieke robot bedienen wanneer Studio de Bluetooth-seriële verbinding al in gebruik heeft. |
 
 ## Nog te beslissen
 
