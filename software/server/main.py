@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import contextlib
 import json
+import math
 import os
 import time
 from contextlib import asynccontextmanager
@@ -163,6 +164,34 @@ def on_gait_changed(mapping: DriveMapping) -> None:
 
 
 driver = BittleDriver(on_gait_change=on_gait_changed)
+DRIVE_TIMEOUT = 0.5
+ALLOWED_ACTIONS = {"ksit", "kup", "kpee", "khi", "kbalance", "toggle_sit"}
+control_lock = asyncio.Lock()
+control_client: WebSocket | None = None
+drive_deadline: float | None = None
+
+
+async def stop_control() -> None:
+    """Clear active control and stop the robot while holding control_lock."""
+    global control_client, drive_deadline
+    control_client = None
+    drive_deadline = None
+    state.last_drive = {"x": 0.0, "y": 0.0, "turbo": False}
+    task = state.extinguish_task
+    if task is not None and not task.done():
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        asyncio.create_task(broadcast_json({"type": "extinguish_state", "state": "failed"}))
+    await driver.emergency_stop()
+
+
+async def drive_watchdog() -> None:
+    while True:
+        await asyncio.sleep(0.05)
+        async with control_lock:
+            if drive_deadline is not None and time.monotonic() >= drive_deadline:
+                await stop_control()
 
 
 async def broadcast_json(payload: dict) -> None:
@@ -275,28 +304,24 @@ async def camera_pull_loop(stream_url: str, sensor_url: str | None) -> None:
 
 async def simulate_extinguish_routine() -> None:
     """Simulate the extinguish state machine from `docs/interfaces.md` using Bittle gaits."""
-    try:
-        await broadcast_json({"type": "extinguish_state", "state": "searching"})
-        await driver.send_command("kwkR")  # scan right
-        await asyncio.sleep(1.2)
+    await broadcast_json({"type": "extinguish_state", "state": "searching"})
+    await driver.send_command("kwkR")  # scan right
+    await asyncio.sleep(1.2)
 
-        await broadcast_json({"type": "extinguish_state", "state": "positioning"})
-        await driver.send_command("kwkR")  # turn around to rear nozzle
-        await asyncio.sleep(1.5)
-        await driver.send_command("kbalance")
-        await asyncio.sleep(0.3)
+    await broadcast_json({"type": "extinguish_state", "state": "positioning"})
+    await driver.send_command("kwkR")  # turn around to rear nozzle
+    await asyncio.sleep(1.5)
+    await driver.send_command("kbalance")
+    await asyncio.sleep(0.3)
 
-        await broadcast_json({"type": "extinguish_state", "state": "spraying"})
-        await driver.execute_action("kpee")  # lift leg in pee pose to spray
-        await asyncio.sleep(2.5)
+    await broadcast_json({"type": "extinguish_state", "state": "spraying"})
+    await driver.execute_action("kpee")  # lift leg in pee pose to spray
+    await asyncio.sleep(2.5)
 
-        state.water_percent = max(0, state.water_percent - 15)
-        await driver.send_command("kbalance")
-        await broadcast_json({"type": "extinguish_state", "state": "done"})
-        await broadcast_json({"type": "fire_out"})
-    except asyncio.CancelledError:
-        await driver.send_command("kbalance")
-        await broadcast_json({"type": "extinguish_state", "state": "failed"})
+    state.water_percent = max(0, state.water_percent - 15)
+    await driver.send_command("kbalance")
+    await broadcast_json({"type": "extinguish_state", "state": "done"})
+    await broadcast_json({"type": "fire_out"})
 
 
 _lifespan_refs = 0
@@ -311,12 +336,16 @@ async def lifespan(_app: FastAPI):
     if _lifespan_refs == 1:
         _background_tasks.append(asyncio.create_task(telemetry_loop()))
         _background_tasks.append(asyncio.create_task(driver.start()))
+        _background_tasks.append(asyncio.create_task(drive_watchdog()))
         _start_camera_pull()
     try:
         yield
     finally:
         _lifespan_refs -= 1
         if _lifespan_refs == 0:
+            async with control_lock:
+                if control_client is not None:
+                    await stop_control()
             await driver.stop()
             for task in _background_tasks:
                 task.cancel()
@@ -476,6 +505,7 @@ async def ws_client(ws: WebSocket):
     Also supports `{"type": "subscribe_frames", "enabled": true}` to stream binary JPEG
     frames over the same WebSocket for high-FPS WebXR texture rendering.
     """
+    global control_client, drive_deadline
     await ws.accept()
     state.clients.add(ws)
     try:
@@ -503,39 +533,60 @@ async def ws_client(ws: WebSocket):
             except json.JSONDecodeError:
                 continue
 
+            if not isinstance(msg, dict):
+                continue
             msg_type = msg.get("type")
-            if msg_type == "drive":
-                x = float(msg.get("x", 0.0))
-                y = float(msg.get("y", 0.0))
-                turbo = bool(msg.get("turbo", False) or msg.get("speed") == "turbo")
-                state.last_drive = {"x": x, "y": y, "turbo": turbo}
-                await driver.update_drive(x, y, turbo=turbo)
-            elif msg_type == "action":
-                cmd = str(msg.get("command", "")).strip()
-                if cmd:
-                    await driver.execute_action(cmd)
-            elif msg_type == "extinguish":
-                await driver.execute_action("kpee")
-                if state.extinguish_task is None or state.extinguish_task.done():
-                    state.extinguish_task = asyncio.create_task(simulate_extinguish_routine())
-            elif msg_type == "stop":
-                state.last_drive = {"x": 0.0, "y": 0.0, "turbo": False}
-                await driver.emergency_stop()
-                if state.extinguish_task and not state.extinguish_task.done():
-                    state.extinguish_task.cancel()
-            elif msg_type == "subscribe_frames":
+            if msg_type == "subscribe_frames":
                 if msg.get("enabled", True):
                     state.vr_frame_clients.add(ws)
                 else:
                     state.vr_frame_clients.discard(ws)
+                continue
+
+            async with control_lock:
+                if msg_type == "stop":
+                    await stop_control()
+                    continue
+                if state.extinguish_task and not state.extinguish_task.done():
+                    continue
+                if msg_type == "drive":
+                    try:
+                        x = float(msg.get("x", 0.0))
+                        y = float(msg.get("y", 0.0))
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                    if not (math.isfinite(x) and math.isfinite(y) and abs(x) <= 1 and abs(y) <= 1):
+                        continue
+                    if x == y == 0 and control_client is not ws:
+                        continue
+                    turbo = bool(msg.get("turbo", False) or msg.get("speed") == "turbo")
+                    control_client = ws
+                    drive_deadline = time.monotonic() + DRIVE_TIMEOUT
+                    state.last_drive = {"x": x, "y": y, "turbo": turbo}
+                    mapping = await driver.update_drive(x, y, turbo=turbo)
+                    if mapping.command == "kbalance":
+                        drive_deadline = None
+                elif msg_type == "action":
+                    cmd = msg.get("command")
+                    if isinstance(cmd, str) and cmd.strip() in ALLOWED_ACTIONS:
+                        if drive_deadline is not None:
+                            await stop_control()
+                        control_client = ws
+                        await driver.execute_action(cmd)
+                elif msg_type == "extinguish":
+                    if drive_deadline is not None:
+                        await stop_control()
+                    control_client = ws
+                    state.extinguish_task = asyncio.create_task(simulate_extinguish_routine())
     except WebSocketDisconnect:
         pass
     finally:
-        # TODO (safety): a lost connection must mean "stand still, pump off" (AGENTS.md).
-        # Stop the robot and cancel the extinguish task here, and add a server-side drive
-        # timeout so the robot stops if no `drive` message arrives for a while.
         state.clients.discard(ws)
         state.vr_frame_clients.discard(ws)
+        async with control_lock:
+            if control_client is ws:
+                await stop_control()
+
 
 
 if STATIC_DIR.exists():

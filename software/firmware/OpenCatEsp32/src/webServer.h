@@ -355,6 +355,11 @@ void handleWebSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t 
           }
           #endif
         
+        // A stop must take precedence over an active command group.
+        if (webTaskActive && task.commandGroup.size() == 1 && task.commandGroup[0] == "kbalance") {
+          errorWebTask("Interrupted by stop");
+        }
+
         // 如果当前没有活跃的web任务，立即开始执行
         if (!webTaskActive) {
           // 存储任务

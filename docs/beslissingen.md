@@ -27,6 +27,8 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 21 | 2026-11-09 | Automatische IP-detectie van de hond via inkomende `POST /api/sensor` telemetrie | Zodra Marshall opstart en zijn warmtemeting naar de server stuurt, leest de server het client-IP uit en verbindt direct met `ws://<DOG_IP>:81` voor draadloze, kabelvrije besturing. |
 | 22 | 2026-11-09 | Uitschakelen van Bluetooth (BLE en Classic SSP) in BiBoard OpenCat-firmware | Marshall wordt volledig via WiFi WebSocket bestuurd. Het deactiveren van dubbele Bluetooth-stacks spaart >80 KB RAM en voorkomt WiFi-radio interferentie en resets. |
 
+| 23 | 2026-11-30 | Rijcommando verloopt na 500 ms zonder vernieuwing. De server stopt bij verlies van de actieve besturingsverbinding. | De robot stopt ook als het loslaatbericht verloren gaat. Een kijker die wegvalt onderbreekt de bestuurder niet. Het BiBoard geeft een enkel balanscommando voorrang op een actieve WebSocket-taak. |
+
 ## Nog te beslissen
 
 - Of het blussen automatisch blijft, of een **aim assist** wordt: het kind stuurt en mikt zelf, de robot helpt onopvallend bij (bv. bijsturen naar de warmste richting), zodat het kind het gevoel heeft dat het zelf blust. Dit is waarschijnlijk de richting, maar nog niet beslist. Wordt het een aim assist, dan veranderen het bericht `extinguish` en de toestanden van `extinguish_state` in `docs/interfaces.md`.

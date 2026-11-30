@@ -31,10 +31,10 @@ Elk bericht is één JSON-object met een veld `type`.
 
 | `type` | Velden | Betekenis |
 |---|---|---|
-| `drive` | `x`, `y`: getal van -1 tot 1; `turbo` (optioneel, bool) | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Stuur maximaal 10 keer per seconde. Met `turbo: true` draaft de robot (`ktrF`, ...) in plaats van te stappen. |
+| `drive` | `x`, `y`: getal van -1 tot 1; `turbo` (optioneel, bool) | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Herhaal de joystickstand tijdens het rijden maximaal 10 keer per seconde. Na 500 ms zonder nieuw rijbericht van de actieve bestuurder stuurt de server een stopcommando. Met `turbo: true` draaft de robot (`ktrF`, ...) in plaats van te stappen. |
 | `extinguish` | — | Start de automatische blusroutine (actie 2). |
-| `stop` | — | Noodstop: stilstaan, pomp uit, blusroutine afbreken. |
-| `action` | `command`: string (bijv. `ksit`, `kup`, `kpee`, `khi`, `kbalance`, of `toggle_sit`) | Direct Petoi-commando uitvoeren uit Bittle Studio. `toggle_sit` wisselt tussen zitten (`ksit`) en rechtstaan (`kup`). |
+| `stop` | — | Noodstop. De server stopt de robot en breekt de blusroutine af, ook bij verbreking van de actieve besturingsverbinding. Een enkel `kbalance`-commando krijgt voorrang op een actieve WebSocket-taak op het BiBoard. De pomp gaat uit zodra die geïmplementeerd is. |
+| `action` | `command`: string (bijv. `ksit`, `kup`, `kpee`, `khi`, `kbalance`, of `toggle_sit`) | Voert een van de genoemde commando’s uit. `toggle_sit` wisselt tussen zitten (`ksit`) en rechtstaan (`kup`). |
 | `subscribe_frames` | `enabled` (bool, standaard `true`) | Optioneel. Vraagt de server om het camerabeeld ook als binaire JPEG-frames over deze WebSocket te sturen (voor de VR-textuur). Een client die dit niet stuurt, krijgt alleen JSON. |
 
 ### Van server naar app

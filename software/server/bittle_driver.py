@@ -268,4 +268,5 @@ class BittleDriver:
 
     async def emergency_stop(self) -> None:
         """Immediate stop and balance."""
+        self.is_sitting = False
         await self.execute_action("kbalance")

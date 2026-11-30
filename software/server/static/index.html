@@ -812,6 +812,7 @@
       };
 
       ws.onclose = () => {
+        releaseDpad();
         wsDot.classList.remove('online');
         wsStatus.textContent = 'Reconnecting...';
         setTimeout(connectWs, 1500);
@@ -825,20 +826,39 @@
       }
     }
 
-    // D-pad drive controls
+    // Refresh the drive command only while a pointer is held.
+    let dpadPress = null;
+    function releaseDpad() {
+      if (!dpadPress) return;
+      clearInterval(dpadPress.timer);
+      dpadPress = null;
+      sendJson({ type: 'drive', x: 0, y: 0 });
+    }
+
     document.querySelectorAll('.dpad button').forEach((btn) => {
       const x = parseFloat(btn.dataset.x);
       const y = parseFloat(btn.dataset.y);
-      btn.addEventListener('pointerdown', () => sendJson({ type: 'drive', x, y }));
-      // TODO (safety): also stop on pointerleave/pointercancel, otherwise the robot keeps walking.
-      btn.addEventListener('pointerup', () => sendJson({ type: 'drive', x: 0, y: 0 }));
+      btn.addEventListener('pointerdown', (event) => {
+        if (dpadPress || event.button !== 0) return;
+        if (btn.hasPointerCapture(event.pointerId)) btn.releasePointerCapture(event.pointerId);
+        const drive = () => sendJson({ type: 'drive', x, y });
+        drive();
+        dpadPress = { button: btn, pointerId: event.pointerId, timer: setInterval(drive, 100) };
+      });
+      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) {
+        btn.addEventListener(type, (event) => {
+          if (dpadPress?.button === btn && dpadPress.pointerId === event.pointerId) releaseDpad();
+        });
+      }
     });
+    window.addEventListener('blur', releaseDpad);
 
     document.getElementById('btn-extinguish').addEventListener('click', () => {
       sendJson({ type: 'extinguish' });
     });
 
     document.getElementById('btn-stop').addEventListener('click', () => {
+      releaseDpad();
       sendJson({ type: 'stop' });
     });
 
