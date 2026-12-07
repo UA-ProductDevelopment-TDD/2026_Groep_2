@@ -32,6 +32,9 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 25 | 2026-11-30 | De prototypeserver stuurt OpenCat-commando's naar de lokale Bittle Studio wanneer `BITTLE_STUDIO=1`. | Dezelfde VR-besturing en rijtimeout werken met de PyBullet-simulatie. In deze modus stuurt de server uitsluitend de simulatie aan, ook als een BiBoard telemetrie instuurt. |
 | 26 | 2026-11-30 | De prototypeserver kan via `BITTLE_STUDIO_SERIAL=1` OpenCat-commando's doorsturen naar de seriële verbinding van een lokaal Bittle Studio-tabblad. | Zo kan de VR-portal dezelfde fysieke robot bedienen wanneer Studio de Bluetooth-seriële verbinding al in gebruik heeft. |
 | 27 | 2026-11-30 | De Fedora-laptop start de VR-portal en Bittle Studio als tijdelijke systemd-gebruikersservices. | Zo blijven de services draaien na het sluiten van de terminal en kan het stopscript uitsluitend de services van het project afsluiten. |
+| 28 | 2026-12-02 | De VR-portal toont in Studio-simulatiemodus het live **Perspective**-canvas van Bittle Studio. | Dezelfde simulatie en camerahoek zijn zichtbaar op de laptop en in VR. De portal hergebruikt de bestaande JPEG-route, en de launcher voegt het capturescript toe zonder de Studio-checkout te wijzigen. |
+| 29 | 2026-12-02 | **Dog POV** in de Studio-werkbalk schakelt de videobron van de portal om naar een camera op de virtuele kop. | Je kunt vanuit de hond kijken terwijl de laptop de scène van buitenaf blijft tonen. In VR verschijnt het camerabeeld op hetzelfde scherm, zodat de beweging van de hond alleen het videobeeld beïnvloedt. |
+| 30 | 2026-12-02 | Gsm-besturing volgt de verbinding met het geselecteerde besturingsdoel; video heeft een aparte status. | Dezelfde rijpijlen werken met de Studio-simulatie en de echte Bittle. Bij een video-onderbreking kan de bestuurder nog sturen als hij de hond rechtstreeks ziet. |
 
 ## Nog te beslissen
 

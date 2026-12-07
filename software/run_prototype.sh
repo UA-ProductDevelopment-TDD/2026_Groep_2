@@ -65,15 +65,23 @@ trap 'exit 0' TERM
 pids+=("$!")
 
 camera_mode="XIAO / configured MJPEG source"
+sim_args=()
+if [[ "${BITTLE_STUDIO:-}" == 1 ]]; then
+  camera_mode="Bittle Studio Perspective viewport"
+  sim_args=(--sensor-only)
+fi
 if [[ ! "${CAMERA_IP:-}${CAMERA_STREAM_URL:-}" =~ [^[:space:]] ]]; then
   # The simulator reconnects if the main server is still starting.
   "${VENV_PY}" "${SCRIPT_DIR}/camera_sim/simulator.py" \
     --host 0.0.0.0 \
     --port 8081 \
     --source synthetic \
+    "${sim_args[@]}" \
     --push "ws://127.0.0.1:8000/ws/camera" &
   pids+=("$!")
-  camera_mode="Local synthetic simulator"
+  if [[ "${BITTLE_STUDIO:-}" != 1 ]]; then
+    camera_mode="Local synthetic simulator"
+  fi
 fi
 
 echo "=================================================================="

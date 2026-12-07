@@ -34,6 +34,7 @@ import websockets
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 logger = logging.getLogger("bittle_driver")
+STUDIO_URL = "http://127.0.0.1:8765"
 
 # Motion catalog adapted from Bittle Studio (app/web/bittle-link/catalog.js)
 MOTION_NAMES: dict[str, str] = {
@@ -151,7 +152,8 @@ class BittleDriver:
     async def start(self) -> None:
         """Start background connection managers."""
         if self.studio_mode:
-            logger.info("Bittle Studio is the motion target (http://127.0.0.1:8765).")
+            logger.info("Bittle Studio is the motion target (%s).", STUDIO_URL)
+            await self._studio_status_loop()
         elif self.studio_serial_mode:
             logger.info("Waiting for Bittle Studio's serial relay.")
         elif self.biboard_ip:
@@ -160,6 +162,18 @@ class BittleDriver:
             self._init_serial()
         else:
             logger.info("BittleDriver running in simulation / virtual robot mode (no BiBoard IP configured).")
+
+    async def _studio_status_loop(self) -> None:
+        async with httpx.AsyncClient(base_url=STUDIO_URL, timeout=0.3, trust_env=False) as client:
+            while True:
+                try:
+                    response = await client.get("/api/state")
+                    response.raise_for_status()
+                    self._connected = True
+                except httpx.HTTPError:
+                    self._connected = False
+                    self._last_studio_command = None
+                await asyncio.sleep(0.5)
 
     def connect_ip(self, ip: str) -> None:
         """Dynamically attach or switch to BiBoard IP discovered via HTTP sensor telemetry."""
@@ -269,9 +283,7 @@ class BittleDriver:
     async def _send_studio_command(self, command: str) -> None:
         self._last_studio_command = None
         try:
-            async with httpx.AsyncClient(
-                base_url="http://127.0.0.1:8765", timeout=0.3, trust_env=False
-            ) as client:
+            async with httpx.AsyncClient(base_url=STUDIO_URL, timeout=0.3, trust_env=False) as client:
                 response = await client.post("/api/skill", json={"command": command})
                 response.raise_for_status()
                 if not response.json().get("simulated"):

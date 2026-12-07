@@ -48,7 +48,7 @@ Elk bericht is één JSON-object met een veld `type`.
 
 | `type` | Velden | Betekenis |
 |---|---|---|
-| `status` | `battery` (V), `water` (0–100 %), `connected` (`{ "biboard": bool, "camera": bool }`); optioneel `fps` (beelden per seconde van de camera), `gait` en `gait_name` (huidige gang, zoals bij `robot_gait`) | Elke seconde. |
+| `status` | `battery` (V), `water` (0–100 %), `connected` (`{ "biboard": bool, "camera": bool, "robot": bool }`), `control_target` (`studio` of `bittle`); optioneel `fps` (beelden per seconde van de camera), `gait` en `gait_name` (huidige gang, zoals bij `robot_gait`) | Meteen bij verbinding en elke seconde. `robot` geeft aan of het gekozen besturingsdoel bereikbaar is; `biboard` blijft de status van de fysieke verbinding. |
 | `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C), `source` (optioneel: `sensor`, `sim` of `none`) | Resultaat van de warmtesensor, minstens 2 keer per seconde. `level` stuurt de branddetectiemeter: hoe hoger de temperatuur, hoe hoger `level`. `detected` is `true` als `level` boven de drempel ligt. `source` zegt waar de waarde vandaan komt: `sensor` is de echte MLX90614, `sim` de camerasimulator, `none` nog geen meting. |
 | `extinguish_state` | `state`: `searching`, `positioning`, `spraying`, `done`, `failed` | Voortgang van de blusroutine. |
 | `fire_out` | — | Het vuur is uit: de app speelt het blafgeluid en toont een melding. |
@@ -64,6 +64,8 @@ Voorbeelden:
 ```
 
 Binaire berichten op `/ws` zijn altijd JPEG-frames en komen alleen na `subscribe_frames`. Al het andere is JSON.
+
+De gsm toont de videostatus apart. De rijpijlen volgen `connected.robot`; tijdens het indrukken sturen ze `drive` en bij loslaten sturen ze `drive` met `x: 0, y: 0`. De knop **Stop** stuurt `stop`.
 
 ## Meta Quest 2 VR-besturing & Knoppenmapping
 
@@ -93,7 +95,7 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 | Endpoint | Richting | Inhoud |
 |---|---|---|
 | `GET /frame.jpg` | server naar browser | Het laatste camerabeeld als één JPEG (voor de WebGL-textuur). |
-| `POST /api/camera/frame` | camera naar server | Body: één ruwe JPEG. Antwoord: `{ "ok": true, "seq": <volgnummer> }`, of `400` bij een lege body. |
+| `POST /api/camera/frame` | camera of lokaal Studio-tabblad naar server | Body: één ruwe JPEG. Antwoord: `{ "ok": true, "seq": <volgnummer> }`, of `400` bij een lege body. In Studio-simulatiemodus worden alleen frames van het lokale Studio-tabblad geaccepteerd. |
 | `WS /ws/camera` | camera naar server | Binaire berichten zijn JPEG-frames. Tekstberichten zijn JSON: `{ "type": "sensor", "temperature": <°C>, "ambient": <°C> }`. Gebruikt door de camerasimulator. |
 | `POST /api/sensor` | sensor/BiBoard naar server | Zie \"Warmtesensor naar server\" hieronder. |
 
@@ -108,6 +110,7 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 - Met `BITTLE_STUDIO=1` bestuurt de server uitsluitend de hoofdrobot in de lokale Bittle Studio. Dit schakelt de WebSocket- en seriële verbinding met het BiBoard en automatische IP-detectie uit. Sensor- en cameragegevens blijven beschikbaar.
 - De server stuurt hetzelfde OpenCat-commando via `POST /api/skill` met body `{ "command": "kwkF" }`. Bittle Studio bevestigt de opdracht met `simulated: true`. Bij beweging hervat de server de fysicasimulatie via `POST /api/command` met body `{ "action": "run", "value": true }`.
 - Loslaten, stoppen, verlies van de actieve verbinding en de rijtimeout gebruiken ook in Studio het bestaande balanscommando `kbalance`.
+- In simulatiemodus stuurt het open Studio-tabblad JPEG-frames naar de lokale portal (`POST http://127.0.0.1:8000/api/camera/frame`). De bron is standaard **Perspective**. Met **Dog POV** in de Studio-werkbalk schakelt de portal over op een camera die meedraait met de kop van de hoofdrobot (`head-link`); de Studio-werkweergave blijft op **Perspective**. De portal toont het gekozen beeld via dezelfde video-endpoints als de echte camera. De XIAO en camerasimulator kunnen in deze modus nog warmtegegevens leveren, maar hun videobeeld wordt niet gebruikt.
 
 ### Fysieke Bittle aansturen via Studio
 

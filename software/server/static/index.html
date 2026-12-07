@@ -183,6 +183,7 @@
       font-weight: 700;
       cursor: pointer;
       user-select: none;
+      touch-action: none;
     }
     .dpad button:active { background: #3b82f6; }
     .mode-actions {
@@ -239,7 +240,6 @@
     .phone-controls button {
       min-height: 48px;
       pointer-events: auto;
-      touch-action: none;
     }
     .phone-top-bar { flex-wrap: wrap; }
     .phone-back, .phone-fullscreen, .phone-status {
@@ -256,6 +256,7 @@
       font-size: 0.82rem;
     }
     .phone-status { padding: 8px 12px; }
+    .phone-status small { display: block; color: #d1d5db; }
     .phone-pad {
       grid-template-columns: repeat(3, clamp(48px, 15vw, 64px));
       gap: 4px;
@@ -308,7 +309,10 @@
                 <button id="exit-phone-btn" class="btn phone-back" type="button">← Back</button>
                 <button id="phone-fullscreen-btn" class="btn phone-fullscreen" type="button" hidden>Full screen</button>
               </div>
-              <span id="phone-status" class="badge phone-status" role="status">Connecting…</span>
+              <span class="phone-status" role="status">
+                <strong id="phone-status">Connecting…</strong>
+                <small id="phone-video-status"></small>
+              </span>
             </div>
             <p id="phone-fullscreen-error" class="phone-fullscreen-error" role="status" hidden>Full screen is unavailable right now.</p>
             <div class="phone-heat" role="group" aria-label="Heat sensor">
@@ -449,6 +453,7 @@
     const phoneFullscreenError = document.getElementById('phone-fullscreen-error');
     const phoneStopBtn = document.getElementById('phone-stop-btn');
     const phoneStatus = document.getElementById('phone-status');
+    const phoneVideoStatus = document.getElementById('phone-video-status');
     const phoneArrows = document.querySelectorAll('#phone-pad button');
     const phoneHeatSource = document.getElementById('phone-heat-source');
     const phoneHeatReadings = document.getElementById('phone-heat-readings');
@@ -907,13 +912,14 @@
       if (receiveVrFrame) sendJson({ type: 'subscribe_frames', enabled: !phoneMode });
     }
 
-    function updatePhoneStatus(connected) {
-      const ready = Boolean(connected?.camera && connected?.biboard);
-      const status = !connected ? 'Connecting…'
-        : !connected.biboard ? 'Robot offline'
-        : !connected.camera ? 'Camera offline'
-        : 'Ready to drive';
-      if (phoneStatus.textContent !== status) phoneStatus.textContent = status;
+    function updatePhoneStatus(message) {
+      const connected = message?.connected;
+      const ready = Boolean(connected?.robot ?? connected?.biboard);
+      const target = message?.control_target === 'studio' ? 'Simulation' : 'Robot';
+      const robotStatus = connected ? `${target} ${ready ? 'ready' : 'offline'}` : 'Connecting…';
+      const videoStatus = connected ? (connected.camera ? 'Video live' : 'Video offline') : '';
+      if (phoneStatus.textContent !== robotStatus) phoneStatus.textContent = robotStatus;
+      if (phoneVideoStatus.textContent !== videoStatus) phoneVideoStatus.textContent = videoStatus;
       if (!ready && dpadPress?.button.closest('#phone-pad')) releaseDpad();
       phoneArrows.forEach((button) => { button.disabled = !ready; });
     }
@@ -959,7 +965,7 @@
             const badge = document.getElementById('header-gait-val');
             if (badge) badge.textContent = `${currentGaitName} [${currentGaitCode}]`;
           } else if (msg.type === 'status') {
-            updatePhoneStatus(msg.connected);
+            updatePhoneStatus(msg);
             if (msg.gait) {
               currentGaitCode = msg.gait;
               currentGaitName = msg.gait_name || msg.gait;
@@ -1023,8 +1029,10 @@
     let dpadPress = null;
     function releaseDpad() {
       if (!dpadPress) return;
-      clearInterval(dpadPress.timer);
+      const { button, pointerId, timer } = dpadPress;
       dpadPress = null;
+      clearInterval(timer);
+      if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
       sendJson({ type: 'drive', x: 0, y: 0 });
     }
 
@@ -1033,16 +1041,22 @@
       const y = parseFloat(btn.dataset.y);
       btn.addEventListener('pointerdown', (event) => {
         if (dpadPress || btn.disabled || event.button !== 0 || ws?.readyState !== WebSocket.OPEN) return;
-        if (btn.hasPointerCapture(event.pointerId)) btn.releasePointerCapture(event.pointerId);
+        btn.setPointerCapture(event.pointerId);
         const drive = () => sendJson({ type: 'drive', x, y });
         drive();
         dpadPress = { button: btn, pointerId: event.pointerId, timer: setInterval(drive, 100) };
       });
-      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) {
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
         btn.addEventListener(type, (event) => {
           if (dpadPress?.button === btn && dpadPress.pointerId === event.pointerId) releaseDpad();
         });
       }
+      btn.addEventListener('pointermove', (event) => {
+        if (dpadPress?.button !== btn || dpadPress.pointerId !== event.pointerId) return;
+        const bounds = btn.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX >= bounds.right ||
+            event.clientY < bounds.top || event.clientY >= bounds.bottom) releaseDpad();
+      });
     });
     window.addEventListener('blur', releaseDpad);
     window.addEventListener('pagehide', releaseDpad);

@@ -95,16 +95,19 @@ class CameraSource:
                     self.fps = round(native_fps)
                 print(f"[CAMERA-SIM] Loaded video source '{resolved}' ({self.width}x{self.height} @ {self.fps} FPS)")
 
-    def next_frame(self) -> bytes:
-        """Generate or capture the next frame and encode it as JPEG bytes."""
-        self.frame_count += 1
-        elapsed = time.time() - self.start_time
-
+    def update_temperature(self, elapsed: float) -> float:
         # Simulate flame proximity oscillating over time so the fire meter moves naturally
         flame_proximity = 0.5 + 0.5 * math.sin(elapsed * 0.6)  # 0.0 (far) to 1.0 (close)
         noise = 0.3 * math.sin(elapsed * 7.3)
         self.ambient_temp = round(22.5 + 0.2 * math.sin(elapsed * 0.1), 2)
         self.object_temp = round(self.ambient_temp + 2.0 + flame_proximity * 38.0 + noise, 2)
+        return flame_proximity
+
+    def next_frame(self) -> bytes:
+        """Generate or capture the next frame and encode it as JPEG bytes."""
+        self.frame_count += 1
+        elapsed = time.time() - self.start_time
+        flame_proximity = self.update_temperature(elapsed)
 
         if self.cap is not None:
             ret, frame = self.cap.read()
@@ -196,27 +199,31 @@ class CameraSource:
 
 camera_source: CameraSource | None = None
 push_target_url: str | None = None
+push_sensor_only = False
 
 
-async def push_loop(ws_url: str, cam: CameraSource):
-    """Actively push JPEG frames + MLX90614 sensor readings to the main server over WebSocket."""
-    interval = 1.0 / max(1, cam.fps)
+async def push_loop(ws_url: str, cam: CameraSource, sensor_only: bool):
+    """Push MLX90614 readings and, optionally, JPEG frames to the main server."""
+    interval = 0.2 if sensor_only else 1.0 / max(1, cam.fps)
     last_sensor_time = 0.0
 
     while True:
         try:
             print(f"[CAMERA-SIM] Connecting push stream to {ws_url} ...")
             async with websockets.connect(ws_url, max_size=4 * 1024 * 1024) as ws:
-                print(f"[CAMERA-SIM] Connected! Streaming frames at {cam.fps} FPS to {ws_url}")
+                print(f"[CAMERA-SIM] Connected! Sending {'sensor readings' if sensor_only else 'video and sensor readings'} to {ws_url}")
                 while True:
                     t0 = time.monotonic()
-                    jpeg = cam.next_frame()
-                    if jpeg:
-                        await ws.send(jpeg)
+                    if not sensor_only:
+                        jpeg = cam.next_frame()
+                        if jpeg:
+                            await ws.send(jpeg)
 
                     # Send thermal sensor reading 5 times per second
                     if t0 - last_sensor_time >= 0.2:
                         last_sensor_time = t0
+                        if sensor_only:
+                            cam.update_temperature(time.time() - cam.start_time)
                         await ws.send(
                             json.dumps(
                                 {
@@ -240,7 +247,7 @@ async def push_loop(ws_url: str, cam: CameraSource):
 async def lifespan(_app: FastAPI):
     task = None
     if push_target_url and camera_source:
-        task = asyncio.create_task(push_loop(push_target_url, camera_source))
+        task = asyncio.create_task(push_loop(push_target_url, camera_source, push_sensor_only))
     yield
     if task:
         task.cancel()
@@ -302,7 +309,7 @@ async def mjpeg_stream():
 
 
 def main():
-    global camera_source, push_target_url
+    global camera_source, push_target_url, push_sensor_only
     parser = argparse.ArgumentParser(description="XIAO ESP32-S3 Sense Camera + MLX90614 Simulator")
     parser.add_argument("--host", default="0.0.0.0", help="Bind host (default: 0.0.0.0)")
     parser.add_argument("--port", type=int, default=8081, help="Bind port (default: 8081)")
@@ -314,6 +321,7 @@ def main():
     parser.add_argument("--fps", type=int, default=30, help="Target frame rate (default: 30)")
     parser.add_argument("--width", type=int, default=640, help="Frame width (default: 640)")
     parser.add_argument("--height", type=int, default=480, help="Frame height (default: 480)")
+    parser.add_argument("--sensor-only", action="store_true", help="Push thermal readings without video frames")
     parser.add_argument(
         "--push",
         default="ws://127.0.0.1:8000/ws/camera",
@@ -323,6 +331,7 @@ def main():
 
     camera_source = CameraSource(source=args.source, fps=args.fps, width=args.width, height=args.height)
     push_target_url = args.push.strip() or None
+    push_sensor_only = args.sensor_only
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 

@@ -40,11 +40,14 @@ from fastapi.staticfiles import StaticFiles
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_CAMERA_FRAME_BYTES = 1024 * 1024
+STUDIO_ORIGINS = ("http://127.0.0.1:8765", "http://localhost:8765")
 
 
 class StreamState:
-    def __init__(self) -> None:
-        self.latest_jpeg: bytes = self._make_placeholder_frame("Waiting for WiFi camera stream...")
+    def __init__(self, studio_mode: bool = False) -> None:
+        message = "Waiting for Bittle Studio's Perspective view..." if studio_mode else "Waiting for WiFi camera stream..."
+        self.placeholder_jpeg = self._make_placeholder_frame(message)
+        self.latest_jpeg = self.placeholder_jpeg
         self.last_frame_time: float = 0.0
         self.frame_seq: int = 0
         self.fps: float = 0.0
@@ -72,21 +75,24 @@ class StreamState:
         self.clients: set[WebSocket] = set()
     @property
     def camera_connected(self) -> bool:
-        return (time.monotonic() - self.last_frame_time) < 3.0
+        return self.last_frame_time > 0 and (time.monotonic() - self.last_frame_time) < 3.0
 
     def update_frame(self, jpeg_bytes: bytes) -> None:
         if not jpeg_bytes:
             return
         now = time.monotonic()
-        self.latest_jpeg = jpeg_bytes
         self.last_frame_time = now
-        self.frame_seq += 1
         self._fps_counter += 1
         elapsed = now - self._fps_window_start
         if elapsed >= 1.0:
             self.fps = round(self._fps_counter / elapsed, 1)
             self._fps_counter = 0
             self._fps_window_start = now
+        self.publish_frame(jpeg_bytes)
+
+    def publish_frame(self, jpeg_bytes: bytes) -> None:
+        self.latest_jpeg = jpeg_bytes
+        self.frame_seq += 1
         self.frame_event.set()
         self.frame_event = asyncio.Event()
 
@@ -145,9 +151,6 @@ class StreamState:
         return buf.tobytes() if ok else b""
 
 
-state = StreamState()
-
-
 def on_gait_changed(mapping: DriveMapping) -> None:
     asyncio.create_task(
         broadcast_json(
@@ -162,6 +165,7 @@ def on_gait_changed(mapping: DriveMapping) -> None:
 
 
 driver = BittleDriver(on_gait_change=on_gait_changed)
+state = StreamState(studio_mode=driver.studio_mode)
 DRIVE_TIMEOUT = 0.5
 ALLOWED_ACTIONS = {"ksit", "kup", "kpee", "khi", "kbalance", "toggle_sit"}
 control_lock = asyncio.Lock()
@@ -208,7 +212,7 @@ async def broadcast_json(payload: dict) -> None:
 
 async def send_subscribed_frames(ws: WebSocket) -> None:
     """Let each viewer send at its own pace, skipping frames it missed."""
-    last_sent_seq = 0
+    last_sent_seq = -1
     try:
         while True:
             if state.frame_seq == last_sent_seq:
@@ -219,12 +223,32 @@ async def send_subscribed_frames(ws: WebSocket) -> None:
         return
 
 
+def robot_status() -> dict:
+    connected = driver.is_connected
+    return {
+        "type": "status",
+        "battery": state.battery_voltage,
+        "water": state.water_percent,
+        "fps": state.fps if state.camera_connected else 0.0,
+        "gait": driver.current_gait,
+        "gait_name": driver.current_gait_name,
+        "control_target": "studio" if driver.studio_mode else "bittle",
+        "connected": {
+            "biboard": connected and not driver.studio_mode,
+            "camera": state.camera_connected,
+            "robot": connected,
+        },
+    }
+
+
 async def telemetry_loop() -> None:
     """Broadcast `status` (1 Hz) and `fire` (4 Hz) messages per `docs/interfaces.md`."""
     tick = 0
     while True:
         await asyncio.sleep(0.25)
         tick += 1
+        if driver.studio_mode and not state.camera_connected and state.latest_jpeg is not state.placeholder_jpeg:
+            state.publish_frame(state.placeholder_jpeg)
 
         # Fire message (4 times per second, docs/interfaces.md requires >= 2 Hz)
         await broadcast_json(
@@ -240,20 +264,7 @@ async def telemetry_loop() -> None:
 
         # Status message (every 1 second)
         if tick % 4 == 0:
-            await broadcast_json(
-                {
-                    "type": "status",
-                    "battery": state.battery_voltage,
-                    "water": state.water_percent,
-                    "fps": state.fps if state.camera_connected else 0.0,
-                    "gait": driver.current_gait,
-                    "gait_name": driver.current_gait_name,
-                    "connected": {
-                        "biboard": driver.is_connected,
-                        "camera": state.camera_connected,
-                    },
-                }
-            )
+            await broadcast_json(robot_status())
 
 
 async def camera_pull_loop(stream_url: str) -> None:
@@ -360,10 +371,10 @@ def _start_camera_pull() -> None:
     if not stream_url and camera_ip:
         stream_url = f"http://{camera_ip}:81/stream"
 
-    if stream_url:
+    if stream_url and not driver.studio_mode:
         _background_tasks.append(asyncio.create_task(camera_pull_loop(stream_url)))
-        if sensor_url:
-            _background_tasks.append(asyncio.create_task(camera_sensor_pull_loop(sensor_url)))
+    if stream_url and sensor_url:
+        _background_tasks.append(asyncio.create_task(camera_sensor_pull_loop(sensor_url)))
 
 
 app = FastAPI(title="Marshall Bittle X Server", lifespan=lifespan)
@@ -427,7 +438,12 @@ async def single_frame():
 
 @app.post("/api/camera/frame")
 async def post_camera_frame(request: Request):
-    """HTTP PUSH endpoint: allows a WiFi camera to POST raw JPEG frames directly."""
+    """Receive raw JPEG frames from the camera or the Studio workbench."""
+    from_studio = request.headers.get("origin") in STUDIO_ORIGINS
+    if from_studio != driver.studio_mode:
+        return JSONResponse({"ok": False}, status_code=403)
+    if from_studio and (not request.client or request.client.host not in ("127.0.0.1", "::1")):
+        return JSONResponse({"ok": False}, status_code=403)
     body = await request.body()
     if body:
         state.update_frame(body)
@@ -474,7 +490,7 @@ async def ws_camera_ingest(ws: WebSocket):
             msg = await ws.receive()
             if msg.get("type") == "websocket.disconnect":
                 break
-            if msg.get("bytes"):
+            if msg.get("bytes") and not driver.studio_mode:
                 state.update_frame(msg["bytes"])
             elif msg.get("text"):
                 try:
@@ -501,7 +517,7 @@ async def ws_studio_serial(ws: WebSocket):
         not driver.studio_serial_mode
         or not ws.client
         or ws.client.host not in ("127.0.0.1", "::1")
-        or ws.headers.get("origin") not in ("http://127.0.0.1:8765", "http://localhost:8765")
+        or ws.headers.get("origin") not in STUDIO_ORIGINS
     ):
         await ws.close(code=1008)
         return
@@ -535,23 +551,7 @@ async def ws_client(ws: WebSocket):
     state.clients.add(ws)
     frame_task: asyncio.Task | None = None
     try:
-        # Send immediate initial status
-        await ws.send_text(
-            json.dumps(
-                {
-                    "type": "status",
-                    "battery": state.battery_voltage,
-                    "water": state.water_percent,
-                    "fps": state.fps if state.camera_connected else 0.0,
-                    "gait": driver.current_gait,
-                    "gait_name": driver.current_gait_name,
-                    "connected": {
-                        "biboard": driver.is_connected,
-                        "camera": state.camera_connected,
-                    },
-                }
-            )
-        )
+        await ws.send_json(robot_status())
         while True:
             raw = await ws.receive_text()
             try:
@@ -666,7 +666,9 @@ def main():
     if args.https_port:
         if not (args.ssl_certfile and args.ssl_keyfile):
             parser.error("--https-port needs --ssl-certfile and --ssl-keyfile")
-        http_config = uvicorn.Config(app, host=args.host, port=args.port, log_level="info")
+        http_config = uvicorn.Config(
+            app, host=args.host, port=args.port, log_level="info", access_log=not driver.studio_mode
+        )
         https_config = uvicorn.Config(
             app,
             host=args.host,
@@ -685,6 +687,7 @@ def main():
         ssl_certfile=args.ssl_certfile,
         ssl_keyfile=args.ssl_keyfile,
         log_level="info",
+        access_log=not driver.studio_mode,
     )
 
 

@@ -76,11 +76,22 @@ software/.venv/bin/python software/camera_sim/simulator.py --push ws://<MAIN_SER
 
 ### VR-besturing oefenen met Bittle Studio
 
-1. Start de volledige Bittle Studio op dezelfde laptop en open de simulatie op `http://127.0.0.1:8765/`.
-2. Start de prototypeserver vanuit de reporoot met `BITTLE_STUDIO=1 bash software/run_prototype.sh`.
-3. Open het HTTPS-adres van de portal en kies **Enter VR**. De thumbstick en controllerknoppen sturen nu de hond in Bittle Studio. Zorg dat de hoofdrobot in Studio vrij kan bewegen als je hem door de scène wilt laten lopen.
+1. Start vanuit de reporoot met `./software/start_vr.sh --sim`. Draait de portal al in seriële modus, voer dan eerst `./software/stop_vr.sh` uit.
+2. Laat [Bittle Studio](http://127.0.0.1:8765/) zichtbaar op de laptop. Het Studio-tabblad levert het **Perspective**-beeld; de portal wacht op frames als het tabblad gesloten is of de browser het renderen pauzeert.
+3. Open op de Quest het HTTPS-adres dat het startscript toont en kies **Enter VR**. De thumbstick en controllerknoppen sturen de virtuele hond. De portal toont dezelfde scène en camerahoek als Studio, ook als je in Studio draait of zoomt. Zorg dat de hoofdrobot vrij kan bewegen als je hem door de scène wilt laten lopen.
 
-De VR-portal blijft het camerabeeld van de prototypeserver tonen. Volg de beweging van de gesimuleerde hond in het Bittle Studio-venster. Zonder `BITTLE_STUDIO=1` gebruikt de server de gewone robotverbinding.
+Klik in de Studio-werkbalk op **Dog POV** om in de portal door de ogen van de virtuele hond te kijken. Klik opnieuw om terug te keren naar **Perspective**. De knop is beschikbaar wanneer de hoofdrobot een `head-link` heeft; de weergave op de laptop blijft vrij draaibaar.
+
+Voor handmatig starten in twee terminals: gebruik `bash software/run_prototype.sh --sim` voor de portal en `../bittle_studio/.venv/bin/python software/studio_viewport.py ../bittle_studio` voor Studio. Gebruik het pad van je Studio-checkout als die ergens anders staat.
+
+### Besturen met een gsm
+
+Open op de gsm via hetzelfde netwerk het HTTPS-adres van de portal. Of gebruik `http://<laptop-ip>:8000/` als het lokale certificaat niet vertrouwd is; WebXR is alleen nodig voor de Quest. Kies **Control on phone**. Houd een pijl ingedrukt om te rijden en laat los om te stoppen. De knop **Stop** geeft een noodstop.
+
+- **Virtuele hond:** start met `./software/start_vr.sh --sim`. Het Studio-tabblad levert het beeld (**Perspective** of **Dog POV**).
+- **Echte hond:** start met `./software/start_vr.sh` en verbind de Bittle via **Bluetooth / USB serial** in Studio. Laat het Studio-tabblad open. Het beeld komt van de ingestelde camera.
+
+Gebruik `./software/stop_vr.sh` voordat je van modus wisselt. De gsm toont afzonderlijk of de hond en het beeld beschikbaar zijn.
 
 ### Fysieke Bittle bedienen via de seriële verbinding van Studio
 
