@@ -813,13 +813,22 @@
         ctx.font = 'bold 24px sans-serif';
         ctx.fillText(`🐾 MARSHALL GAIT: ${currentGaitName.toUpperCase()} [${currentGaitCode}]${currentTurbo ? ' 💨 TURBO TROT' : ''}`, 512, 370);
 
-        // Controller cheat-sheet footer using VR SVG badges (matches VR mockup bottom pill)
+        // Controller cheat-sheet footer using VR SVG badges (idle + active -gebruik.svg states)
+        const stickActive = Boolean(
+          (controllers.left && Math.hypot(controllers.left.stick.x, controllers.left.stick.y) > 0.16) ||
+          (controllers.right && Math.hypot(controllers.right.stick.x, controllers.right.stick.y) > 0.16)
+        );
+        const ltActive = Boolean(controllers.left?.trigger?.pressed || (controllers.left?.trigger?.value ?? 0) > 0.25);
+        const rtActive = Boolean(controllers.right?.trigger?.pressed || (controllers.right?.trigger?.value ?? 0) > 0.25);
+        const aActive = Boolean(controllers.right?.lower?.pressed);
+        const bActive = Boolean(controllers.right?.upper?.pressed);
+
         const badgeStrip = [
-          { img: vrSvgAssets?.badges?.joystickL, title: 'Lopen & sturen', sub: '' },
-          { img: vrSvgAssets?.badges?.lt, title: 'Vergrendel op vlam', sub: 'ingedrukt houden' },
-          { img: vrSvgAssets?.badges?.rt, title: 'Spuiten', sub: 'ingedrukt houden' },
-          { img: vrSvgAssets?.badges?.a, title: 'Zit / sta', sub: '' },
-          { img: vrSvgAssets?.badges?.b, title: 'Pootje', sub: '' },
+          { img: stickActive ? vrSvgAssets?.badges?.joystickLActive : vrSvgAssets?.badges?.joystickL, title: 'Lopen & sturen', sub: '' },
+          { img: ltActive ? vrSvgAssets?.badges?.ltActive : vrSvgAssets?.badges?.lt, title: 'Vergrendel op vlam', sub: 'ingedrukt houden' },
+          { img: rtActive ? vrSvgAssets?.badges?.rtActive : vrSvgAssets?.badges?.rt, title: 'Spuiten', sub: 'ingedrukt houden' },
+          { img: aActive ? vrSvgAssets?.badges?.aActive : vrSvgAssets?.badges?.a, title: 'Zit / sta', sub: '' },
+          { img: bActive ? vrSvgAssets?.badges?.bActive : vrSvgAssets?.badges?.b, title: 'Pootje', sub: '' },
         ];
         const hasBadges = badgeStrip.some((b) => b.img && b.img.complete && b.img.naturalWidth > 0);
         if (hasBadges) {
@@ -984,9 +993,14 @@
         texCtx.textAlign = 'left';
         texCtx.fillText(pillText, pillX + 28, 32.5);
 
-        // Center aiming reticle (vizier-open / vizier-vergrendeld)
+        // Center aiming reticle (vizier-open / vizier-vergrendelen-gebruik / vizier-vergrendeld)
         const isLocked = latestFireLevel >= 45;
-        const reticle = isLocked ? vrSvgAssets?.vizierLocked : vrSvgAssets?.vizierOpen;
+        const isLocking = !isLocked && latestFireLevel >= 15;
+        const reticle = isLocked
+          ? vrSvgAssets?.vizierLocked
+          : isLocking
+            ? (vrSvgAssets?.vizierLocking || vrSvgAssets?.vizierOpen)
+            : vrSvgAssets?.vizierOpen;
         if (reticle && reticle.complete && reticle.naturalWidth > 0) {
           const size = 132;
           texCtx.drawImage(reticle, (640 - size) / 2, 130, size, size);
@@ -1359,13 +1373,31 @@
       sendJson({ type: 'action', command: 'kbalance' });
     });
 
-    document.getElementById('phone-emote-sit')?.addEventListener('click', () => {
-      sendJson({ type: 'action', command: 'toggle_sit' });
-    });
+    function bindActiveSvgButton(btnId, idleSrc, activeSrc, onTrigger) {
+      const btn = document.getElementById(btnId);
+      const img = btn?.querySelector('img');
+      if (!btn || !img) return;
+      const setActive = (active) => { img.src = active ? activeSrc : idleSrc; };
+      btn.addEventListener('pointerdown', () => setActive(true));
+      for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) {
+        btn.addEventListener(evt, () => setActive(false));
+      }
+      btn.addEventListener('click', () => onTrigger());
+    }
 
-    document.getElementById('phone-emote-paw')?.addEventListener('click', () => {
-      sendJson({ type: 'action', command: 'khi' });
-    });
+    bindActiveSvgButton(
+      'phone-emote-sit',
+      '/assets/ui/app/emote-zit-sta.svg',
+      '/assets/ui/app/emote-zit-sta-gebruik.svg',
+      () => sendJson({ type: 'action', command: 'toggle_sit' })
+    );
+
+    bindActiveSvgButton(
+      'phone-emote-paw',
+      '/assets/ui/app/emote-pootje.svg',
+      '/assets/ui/app/emote-pootje-gebruik.svg',
+      () => sendJson({ type: 'action', command: 'khi' })
+    );
 
     initPhoneSvgUi({
       joystickEl: document.getElementById('phone-joystick'),
