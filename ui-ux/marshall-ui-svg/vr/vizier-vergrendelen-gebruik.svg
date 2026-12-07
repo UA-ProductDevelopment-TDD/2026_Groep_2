@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Vizier vergrendelen – gebruik">
+  <title>Vizier vergrendelen – gebruik</title>
+  <g transform="translate(120 120)"><g>
+    <animateTransform attributeName="transform" type="scale" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.1;0.5;0.56;0.62;0.92;1" values="1 1;1 1;0.9 0.9;0.84 0.84;0.9 0.9;0.9 0.9;1 1"/>
+    <g transform="translate(-120 -120)">
+      <g id="brackets" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+        <animate attributeName="stroke" dur="2.6s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;0.5;0.92" values="#ffffff;#ff7a1f;#ffffff"/>
+        <path d="M20 60 L20 20 L60 20"/><path d="M180 20 L220 20 L220 60"/>
+        <path d="M220 180 L220 220 L180 220"/><path d="M60 220 L20 220 L20 180"/>
+      </g>
+    </g>
+  </g></g>
+  <circle id="ring-track" cx="120" cy="120" r="74" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="5" stroke-dasharray="8 10"/>
+  <g id="lock-progress" transform="rotate(-90 120 120)">
+    <animate attributeName="opacity" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.1;0.11;0.92;0.93;1" values="0;0;1;1;0;0"/>
+    <circle cx="120" cy="120" r="74" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 465">
+      <animate attributeName="stroke-dasharray" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.1;0.5;1" values="0 465;0 465;465 465;465 465"/>
+    </circle>
+    <circle cx="120" cy="120" r="74" fill="none" stroke="#ff7a1f" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 465">
+      <animate attributeName="stroke-dasharray" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.1;0.5;1" values="0 465;0 465;465 465;465 465"/>
+    </circle>
+  </g>
+  <circle id="lock-flash" cx="120" cy="120" r="74" fill="none" stroke="#ffd54a" stroke-width="6" opacity="0">
+    <animate attributeName="r" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.5;0.72;1" values="74;74;110;110"/>
+    <animate attributeName="opacity" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.5;0.72;1" values="0;0.9;0;0"/>
+  </circle>
+  <g transform="translate(120 128)"><g>
+    <animateTransform attributeName="transform" type="scale" dur="2.6s" repeatCount="indefinite" keyTimes="0;0.5;0.56;0.64;0.7;1" values="1 1;1 1;1.25 1.25;0.95 0.95;1 1;1 1"/>
+    <g id="flame" transform="translate(-120 -128)">
+      <path d="M120 78 C 132 96 150 104 146 128 C 143 146 132 154 120 154 C 104 154 92 142 94 124 C 96 112 104 108 108 98 C 112 108 118 110 120 112 C 124 102 122 90 120 78 Z" fill="#ff8a2a" opacity="0.9"/>
+      <path d="M120 120 C 128 130 132 136 130 144 C 128 150 124 152 120 152 C 114 152 110 148 110 142 C 110 134 116 130 120 120 Z" fill="#ffd54a"/>
+    </g>
+  </g></g>
+</svg>
