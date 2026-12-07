@@ -39,6 +39,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 
 STATIC_DIR = Path(__file__).parent / "static"
+UI_ASSETS_DIR = Path(__file__).resolve().parents[2] / "ui-ux" / "marshall-ui-svg"
 MAX_CAMERA_FRAME_BYTES = 1024 * 1024
 STUDIO_ORIGINS = ("http://127.0.0.1:8765", "http://localhost:8765")
 
@@ -529,8 +530,25 @@ async def ws_studio_serial(ws: WebSocket):
         await ws.accept()
         driver.studio_socket = ws
     try:
-        while (await ws.receive())["type"] != "websocket.disconnect":
-            pass
+        while True:
+            msg = await ws.receive()
+            if msg.get("type") == "websocket.disconnect":
+                break
+            text = msg.get("text")
+            if not text:
+                continue
+            try:
+                data = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            if data.get("type") == "sensor":
+                try:
+                    temperature = float(data["temperature"])
+                    ambient = float(data["ambient"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if -70.0 <= temperature <= 380.0 and -40.0 <= ambient <= 125.0:
+                    state.update_thermal(temperature, ambient, live=True)
     finally:
         async with control_lock:
             driver.studio_socket = None
@@ -626,6 +644,8 @@ async def ws_client(ws: WebSocket):
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+if UI_ASSETS_DIR.exists():
+    app.mount("/assets/ui", StaticFiles(directory=str(UI_ASSETS_DIR)), name="ui-assets")
 
 
 async def serve_http_and_https(http_config: uvicorn.Config, https_config: uvicorn.Config) -> None:

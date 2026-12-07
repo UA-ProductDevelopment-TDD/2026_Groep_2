@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="330" viewBox="0 0 220 330" role="img" aria-label="Watermeter boog (animatie)">
+  <title>Watermeter boog (animatie)</title>
+  <defs>
+    <linearGradient id="wat" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#1772bd"/><stop offset="1" stop-color="#6fd0ff"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-216 -84)">
+    <path id="track-shadow" d="M258 399 A185 185 0 0 0 362 114" fill="none" stroke="#e3e9ef" stroke-width="44" stroke-linecap="round" transform="translate(0 5)"/>
+    <path id="track-outline" d="M258 399 A185 185 0 0 0 362 114" fill="none" stroke="#ffffff" stroke-width="44" stroke-linecap="round"/>
+    <path id="track" d="M258 399 A185 185 0 0 0 362 114" fill="none" stroke="#e8f1f8" stroke-width="28" stroke-linecap="round"/>
+    <path id="fill" d="M258 399 A185 185 0 0 0 362 114" fill="none" stroke="url(#wat)" stroke-width="28" stroke-linecap="round" stroke-dasharray="355.2 355.2">
+      <animate attributeName="stroke-dasharray" dur="6s" repeatCount="indefinite"
+        keyTimes="0;0.7;0.78;0.95;1" values="355.2 355.2;0.01 355.2;0.01 355.2;355.2 355.2;355.2 355.2"/>
+    </path>
+    <!-- glans die over het water schuift -->
+    <path id="shine" d="M258 399 A185 185 0 0 0 362 114" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.45" stroke-dasharray="18 355.2" stroke-dashoffset="0">
+      <animate attributeName="stroke-dashoffset" dur="1.6s" repeatCount="indefinite" values="-20;-300"/>
+      <animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0;0.7;0.78;0.95;1" values="0.45;0;0;0.45;0.45"/>
+    </path>
+  </g>
+</svg>
