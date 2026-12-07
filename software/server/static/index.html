@@ -1211,9 +1211,28 @@
       sendJson({ type: 'stop' });
     }
 
-    enterPhoneBtn.addEventListener('click', () => setPhoneMode(true));
+    enterPhoneBtn.addEventListener('click', async () => {
+      setPhoneMode(true);
+      try {
+        if (document.fullscreenEnabled && phoneView.requestFullscreen && !document.fullscreenElement) {
+          await phoneView.requestFullscreen();
+        }
+      } catch {
+        // Fullscreen is optional (e.g., iPhone Safari does not support element fullscreen).
+      }
+      try {
+        if (screen.orientation?.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch {
+        // Orientation lock is not supported on all mobile browsers (e.g., iOS Safari).
+      }
+    });
     exitPhoneBtn.addEventListener('click', async () => {
       releaseDpad();
+      try {
+        screen.orientation?.unlock?.();
+      } catch {}
       if (document.fullscreenElement === phoneView) {
         try {
           await document.exitFullscreen();
