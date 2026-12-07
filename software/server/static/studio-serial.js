@@ -11,6 +11,7 @@
   let retry = null;
   let queue = Promise.resolve();
   let motionMayBeActive = false;
+  let pumpMayBeActive = false;
   let attachedLink = null;
   let lineBuffer = "";
 
@@ -87,6 +88,19 @@
     relay = socket;
     socket.addEventListener("message", ({ data }) => {
       const message = JSON.parse(data);
+      if (message.type === "pump") {
+        const pin = Number(message.pin) || 25;
+        const on = Boolean(message.on);
+        queue = queue.then(async () => {
+          if (relay !== socket || socket.readyState !== WebSocket.OPEN || hardwareLink() !== link) return;
+          pumpMayBeActive = on;
+          await link.press(`W${pin} ${on ? 1 : 0}`, "Marshall Pump");
+        }).catch((error) => {
+          console.warn("Marshall pump write failed", error);
+          socket.close();
+        });
+        return;
+      }
       const [command] = Array.isArray(message.commands) ? message.commands : [];
       if (message.type !== "command" || !motion.test(command)) return;
       queue = queue.then(async () => {
@@ -106,6 +120,8 @@
     socket.addEventListener("close", () => {
       relay = null;
       queue = queue.then(async () => {
+        if (pumpMayBeActive && hardwareLink() === link) await link.press("W25 0", "Marshall Pump");
+        pumpMayBeActive = false;
         if (motionMayBeActive && hardwareLink() === link) await link.stop();
         motionMayBeActive = false;
       }).catch((error) => console.warn("Marshall VR could not stop the robot", error));

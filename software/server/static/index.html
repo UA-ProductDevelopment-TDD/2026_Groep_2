@@ -775,11 +775,11 @@
       const prevButtons = {
         rightA: false,
         rightB: false,
-        rightTrigger: false,
         leftX: false,
         leftY: false,
-        leftTrigger: false,
       };
+      let vrArmed = false;
+      let vrSpraying = false;
 
       function handleVrDriving(controllers) {
         if (!currentXrSession) return;
@@ -830,6 +830,15 @@
           lastDriveSendTime = now;
         }
 
+        // Hold LT to arm/lock, hold RT (while LT is held) to spray water (no pee pose)
+        vrArmed = Boolean(left && (left.trigger.pressed || left.trigger.value > 0.35));
+        const rtHeld = Boolean(right && (right.trigger.pressed || right.trigger.value > 0.35));
+        const shouldSpray = vrArmed && rtHeld;
+        if (shouldSpray !== vrSpraying) {
+          vrSpraying = shouldSpray;
+          sendJson({ type: 'spray', active: vrSpraying });
+        }
+
         // Button press edge detection (triggers on down)
         if (right) {
           if (right.lower.pressed && !prevButtons.rightA) {
@@ -838,14 +847,9 @@
           prevButtons.rightA = right.lower.pressed;
 
           if (right.upper.pressed && !prevButtons.rightB) {
-            sendJson({ type: 'action', command: 'kpee' });
+            sendJson({ type: 'action', command: 'khi' });
           }
           prevButtons.rightB = right.upper.pressed;
-
-          if (right.trigger.pressed && !prevButtons.rightTrigger) {
-            sendJson({ type: 'extinguish' });
-          }
-          prevButtons.rightTrigger = right.trigger.pressed;
         }
 
         if (left) {
@@ -858,11 +862,6 @@
             sendJson({ type: 'stop' });
           }
           prevButtons.leftY = left.upper.pressed;
-
-          if (left.trigger.pressed && !prevButtons.leftTrigger) {
-            sendJson({ type: 'extinguish' });
-          }
-          prevButtons.leftTrigger = left.trigger.pressed;
         }
       }
 
@@ -885,7 +884,7 @@
         texCtx.fillText(pillText, pillX + 28, 32.5);
 
         // Center aiming reticle (vizier-open / vizier-vergrendelen-gebruik / vizier-vergrendeld)
-        const isLocked = latestFireLevel >= 45;
+        const isLocked = vrArmed || latestFireLevel >= 45;
         const isLocking = !isLocked && latestFireLevel >= 15;
         const reticle = isLocked
           ? vrSvgAssets?.vizierLocked
@@ -900,8 +899,13 @@
         // Aiming prompt below reticle
         texCtx.textAlign = 'center';
         texCtx.font = 'bold 13px sans-serif';
-        texCtx.fillStyle = isLocked ? '#fdba74' : '#f3f4f6';
-        texCtx.fillText(isLocked ? 'Vergrendeld — houd RT in' : 'Richt en houd LT in', 320, 284);
+        texCtx.fillStyle = vrSpraying ? '#7dd3fc' : isLocked ? '#fdba74' : '#f3f4f6';
+        const promptText = vrSpraying
+          ? 'Aan het spuiten!'
+          : vrArmed
+            ? 'Vergrendeld — houd RT in om te spuiten'
+            : 'Richt en houd LT in';
+        texCtx.fillText(promptText, 320, 284);
 
         // Centered fire meter (vuur-meter.svg) below prompt
         const meterW = 240;

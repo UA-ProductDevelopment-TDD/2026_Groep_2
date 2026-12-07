@@ -42,6 +42,9 @@ STATIC_DIR = Path(__file__).parent / "static"
 UI_ASSETS_DIR = Path(__file__).resolve().parents[2] / "ui-ux" / "marshall-ui-svg"
 MAX_CAMERA_FRAME_BYTES = 1024 * 1024
 STUDIO_ORIGINS = ("http://127.0.0.1:8765", "http://localhost:8765")
+PUMP_PIN = 25
+TANK_EMPTY_SECONDS = 30.0  # Full water tank empties in 30 seconds of spraying
+SPRAY_BURST_SECONDS = 3.0  # Duration of one extinguish spray burst (<= 5s firmware safety cutoff)
 
 
 class StreamState:
@@ -67,10 +70,13 @@ class StreamState:
 
         # Robot status (simulated until BiBoard WebSocket is connected)
         self.battery_voltage: float = 7.6
+        self.water_level_float: float = 100.0
         self.water_percent: int = 100
+        self.pump_on: bool = False
         self.biboard_connected: bool = False
         self.last_drive = {"x": 0.0, "y": 0.0}
         self.extinguish_task: asyncio.Task | None = None
+        self.spray_task: asyncio.Task | None = None
 
         # Connected browser / VR clients on /ws
         self.clients: set[WebSocket] = set()
@@ -314,8 +320,58 @@ async def camera_sensor_pull_loop(sensor_url: str) -> None:
             await asyncio.sleep(0.25)
 
 
+async def send_pump(on: bool) -> None:
+    """Switch the BiBoard MOSFET water pump ON or OFF."""
+    state.pump_on = on
+    if driver.studio_socket is not None:
+        with contextlib.suppress(Exception):
+            await driver.studio_socket.send_json({"type": "pump", "pin": PUMP_PIN, "on": on})
+    else:
+        await driver.send_command(f"W{PUMP_PIN} {1 if on else 0}")
+
+
+async def hold_spray_loop() -> None:
+    """Keep the MOSFET pump ON while RT is held, draining the 30s tank live."""
+    tick_sec = 0.1
+    drain_per_tick = (100.0 / TANK_EMPTY_SECONDS) * tick_sec
+    elapsed = 0.0
+    max_hold_sec = 5.0  # matches firmware safety cutoff
+    try:
+        if state.water_level_float <= 0.0:
+            await broadcast_json({"type": "extinguish_state", "state": "empty"})
+            return
+        await broadcast_json({"type": "extinguish_state", "state": "spraying"})
+        await send_pump(True)
+        while elapsed < max_hold_sec and state.water_level_float > 0.0:
+            await asyncio.sleep(tick_sec)
+            elapsed += tick_sec
+            state.water_level_float = max(0.0, state.water_level_float - drain_per_tick)
+            new_pct = round(state.water_level_float)
+            if new_pct != state.water_percent:
+                state.water_percent = new_pct
+                await broadcast_json(robot_status())
+    finally:
+        await send_pump(False)
+        await broadcast_json({"type": "extinguish_state", "state": "done"})
+
+
+async def stop_spray() -> None:
+    """Immediately stop any active hold-to-spray task and turn the pump OFF."""
+    if state.spray_task and not state.spray_task.done():
+        state.spray_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await state.spray_task
+    state.spray_task = None
+    if state.pump_on:
+        await send_pump(False)
+
+
 async def simulate_extinguish_routine() -> None:
-    """Simulate the extinguish state machine from `docs/interfaces.md` using Bittle gaits."""
+    """Extinguish routine with MOSFET pump control and 30-second water tank drain."""
+    if state.water_level_float <= 0.0:
+        await broadcast_json({"type": "extinguish_state", "state": "empty"})
+        return
+
     await broadcast_json({"type": "extinguish_state", "state": "searching"})
     await driver.send_command("kwkR")  # scan right
     await asyncio.sleep(1.2)
@@ -328,9 +384,24 @@ async def simulate_extinguish_routine() -> None:
 
     await broadcast_json({"type": "extinguish_state", "state": "spraying"})
     await driver.execute_action("kpee")  # lift leg in pee pose to spray
-    await asyncio.sleep(2.5)
+    await asyncio.sleep(0.4)
 
-    state.water_percent = max(0, state.water_percent - 15)
+    tick_sec = 0.1
+    drain_per_tick = (100.0 / TANK_EMPTY_SECONDS) * tick_sec
+    elapsed = 0.0
+    try:
+        await send_pump(True)
+        while elapsed < SPRAY_BURST_SECONDS and state.water_level_float > 0.0:
+            await asyncio.sleep(tick_sec)
+            elapsed += tick_sec
+            state.water_level_float = max(0.0, state.water_level_float - drain_per_tick)
+            new_pct = round(state.water_level_float)
+            if new_pct != state.water_percent:
+                state.water_percent = new_pct
+                await broadcast_json(robot_status())
+    finally:
+        await send_pump(False)
+
     await driver.send_command("kbalance")
     await broadcast_json({"type": "extinguish_state", "state": "done"})
     await broadcast_json({"type": "fire_out"})
@@ -478,6 +549,15 @@ async def post_sensor(request: Request):
     return JSONResponse({"ok": True, "level": state.fire_level})
 
 
+@app.post("/api/water/refill")
+async def post_water_refill():
+    """Reset the simulated water tank level to 100% after refilling."""
+    state.water_level_float = 100.0
+    state.water_percent = 100
+    await broadcast_json(robot_status())
+    return JSONResponse({"ok": True, "water": state.water_percent})
+
+
 @app.websocket("/ws/camera")
 async def ws_camera_ingest(ws: WebSocket):
     """
@@ -593,7 +673,16 @@ async def ws_client(ws: WebSocket):
 
             async with control_lock:
                 if msg_type == "stop":
+                    await stop_spray()
                     await stop_control()
+                    continue
+                if msg_type == "spray":
+                    active = bool(msg.get("active", False))
+                    if active:
+                        if not state.spray_task or state.spray_task.done():
+                            state.spray_task = asyncio.create_task(hold_spray_loop())
+                    else:
+                        await stop_spray()
                     continue
                 if driver.studio_serial_mode and not driver.is_connected:
                     continue
@@ -638,6 +727,7 @@ async def ws_client(ws: WebSocket):
                 await frame_task
         async with control_lock:
             if control_client is ws:
+                await stop_spray()
                 await stop_control()
 
 
