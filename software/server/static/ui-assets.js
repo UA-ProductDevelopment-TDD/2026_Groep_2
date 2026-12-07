@@ -53,7 +53,8 @@ export async function initPhoneSvgUi({
   sprayBtnEl,
   onDrive,
   onRelease,
-  onSpray,
+  onSprayStart,
+  onSprayStop,
   isReady,
 }) {
   const [joystickSvg, waterSvg, spraySvg] = await Promise.all([
@@ -96,7 +97,28 @@ export async function initPhoneSvgUi({
   }, 110);
 
   if (sprayBtnEl) {
-    sprayBtnEl.addEventListener('click', () => onSpray?.());
+    let sprayPointer = null;
+    const stopSpray = () => {
+      if (sprayPointer === null) return;
+      const pid = sprayPointer;
+      sprayPointer = null;
+      if (sprayBtnEl.hasPointerCapture(pid)) sprayBtnEl.releasePointerCapture(pid);
+      sprayBtnEl.classList.remove('is-spraying');
+      onSprayStop?.();
+    };
+    sprayBtnEl.addEventListener('pointerdown', (event) => {
+      if (sprayPointer !== null || event.button !== 0 || !isReady?.()) return;
+      sprayPointer = event.pointerId;
+      sprayBtnEl.setPointerCapture(event.pointerId);
+      sprayBtnEl.classList.add('is-spraying');
+      onSprayStart?.();
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      sprayBtnEl.addEventListener(type, (event) => {
+        if (sprayPointer === event.pointerId) stopSpray();
+      });
+    }
+    window.addEventListener('blur', stopSpray);
   }
 
   // --- Interactive SVG joystick ---

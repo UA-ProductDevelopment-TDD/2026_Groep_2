@@ -369,7 +369,8 @@
       filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
       transition: transform 0.1s ease;
     }
-    .phone-spray-btn:active { transform: scale(0.94); }
+    .phone-spray-btn:active,
+    .phone-spray-btn.is-spraying { transform: scale(0.94); filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.85)); }
     .phone-stop {
       background: #b91c1c;
       border: 2px solid #fecaca;
@@ -1300,7 +1301,8 @@
       sprayBtnEl: document.getElementById('phone-spray-btn'),
       onDrive: (x, y) => sendJson({ type: 'drive', x, y }),
       onRelease: () => sendJson({ type: 'drive', x: 0, y: 0 }),
-      onSpray: () => sendJson({ type: 'extinguish' }),
+      onSprayStart: () => sendJson({ type: 'spray', active: true }),
+      onSprayStop: () => sendJson({ type: 'spray', active: false }),
       isReady: () => phoneRobotReady && ws?.readyState === WebSocket.OPEN,
     }).then((ui) => {
       phoneSvgUi = ui;
