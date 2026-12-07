@@ -643,22 +643,21 @@
       const screenMesh = new THREE.Mesh(screenGeo, screenMat);
       hudGroup.add(screenMesh);
 
-      // --- Controller input panel (Meta Quest 2 Touch controllers) ---
-      // The same canvas is shown on the 3D panel in VR and in the sidebar on the 2D page.
+      // --- Compact VR controller badge bar (matches VR mockup bottom pill) ---
       const inputCanvas = document.getElementById('input-canvas');
       inputCanvas.width = 1024;
-      inputCanvas.height = 440;
+      inputCanvas.height = 76;
       const inputCtx = inputCanvas.getContext('2d');
       const inputTexture = new THREE.CanvasTexture(inputCanvas);
       inputTexture.colorSpace = THREE.SRGBColorSpace;
       inputTexture.minFilter = THREE.LinearFilter;
 
       const inputPanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.0, 2.0 * (440 / 1024)),
+        new THREE.PlaneGeometry(2.2, 2.2 * (76 / 1024)),
         new THREE.MeshBasicMaterial({ map: inputTexture, side: THREE.DoubleSide, transparent: true })
       );
-      inputPanel.position.set(0, -1.35, 0.45);
-      inputPanel.rotation.x = -0.3; // tilt up toward the user's eyes
+      inputPanel.position.set(0, -1.06, 0.2);
+      inputPanel.rotation.x = -0.18; // slight tilt toward the user's eyes
       hudGroup.add(inputPanel);
 
       // Toggle between world-space HUD and head-locked HUD
@@ -708,112 +707,11 @@
         return result;
       }
 
-      function drawBar(ctx, x, y, w, h, value, label, pressed) {
-        ctx.fillStyle = '#1b1f2a';
-        ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = pressed ? '#22c55e' : '#3b82f6';
-        ctx.fillRect(x, y, Math.round(w * Math.min(1, Math.max(0, value))), h);
-        ctx.strokeStyle = '#3a4152';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, w, h);
-        ctx.fillStyle = '#e5e7eb';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(`${label}  ${Math.round(value * 100)}%`, x, y - 8);
-      }
-
-      function drawButton(ctx, cx, cy, label, b) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, 30, 0, Math.PI * 2);
-        ctx.fillStyle = b.pressed ? '#22c55e' : '#1b1f2a';
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = b.pressed ? '#bbf7d0' : b.touched ? '#f59e0b' : '#3a4152';
-        ctx.stroke();
-        ctx.fillStyle = b.pressed ? '#052e16' : '#e5e7eb';
-        ctx.font = 'bold 24px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(label, cx, cy + 8);
-      }
-
-      function drawController(ctx, ox, title, c, labels, pressedNames) {
-        ctx.textAlign = 'left';
-        ctx.fillStyle = c ? '#f3f4f6' : '#6b7280';
-        ctx.font = 'bold 28px sans-serif';
-        ctx.fillText(c ? title : `${title} - not detected`, ox + 24, 44);
-        if (!c) return;
-
-        // Thumbstick
-        const sx = ox + 120, sy = 170, sr = 62;
-        ctx.beginPath();
-        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-        ctx.fillStyle = '#1b1f2a';
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = c.stick.touched ? '#f59e0b' : '#3a4152';
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(sx - sr, sy); ctx.lineTo(sx + sr, sy);
-        ctx.moveTo(sx, sy - sr); ctx.lineTo(sx, sy + sr);
-        ctx.strokeStyle = '#2a3040';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(sx + c.stick.x * (sr - 18), sy + c.stick.y * (sr - 18), 18, 0, Math.PI * 2);
-        ctx.fillStyle = c.stick.pressed ? '#22c55e' : '#60a5fa';
-        ctx.fill();
-        ctx.fillStyle = '#e5e7eb';
-        ctx.font = '18px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`Stick x ${c.stick.x.toFixed(2)}  y ${(-c.stick.y).toFixed(2)}`, sx, sy + sr + 30);
-
-        // Analog trigger and grip
-        drawBar(ctx, ox + 240, 110, 240, 26, c.trigger.value, 'Trigger', c.trigger.pressed);
-        drawBar(ctx, ox + 240, 180, 240, 26, c.grip.value, 'Grip', c.grip.pressed);
-
-        // Face buttons
-        drawButton(ctx, ox + 290, 280, labels[0], c.lower);
-        drawButton(ctx, ox + 400, 280, labels[1], c.upper);
-
-        if (c.trigger.pressed) pressedNames.push(`${title[0]}-Trigger`);
-        if (c.grip.pressed) pressedNames.push(`${title[0]}-Grip`);
-        if (c.stick.pressed) pressedNames.push(`${title[0]}-Stick click`);
-        if (c.lower.pressed) pressedNames.push(`${title[0]}-${labels[0]}`);
-        if (c.upper.pressed) pressedNames.push(`${title[0]}-${labels[1]}`);
-      }
-
       function drawInputPanel(controllers) {
         const ctx = inputCtx;
-        ctx.clearRect(0, 0, 1024, 400);
-        ctx.fillStyle = 'rgba(12, 15, 22, 0.92)';
-        ctx.fillRect(0, 0, 1024, 400);
-        ctx.strokeStyle = '#3a4152';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(2, 2, 1020, 396);
-        ctx.beginPath();
-        ctx.moveTo(512, 20); ctx.lineTo(512, 330);
-        ctx.strokeStyle = '#2a3040';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ctx.clearRect(0, 0, 1024, 76);
 
-        const pressedNames = [];
-        drawController(ctx, 0, 'LEFT', controllers.left, ['X', 'Y'], pressedNames);
-        drawController(ctx, 512, 'RIGHT', controllers.right, ['A', 'B'], pressedNames);
-
-        ctx.textAlign = 'center';
-
-        // Live Dog Gait Banner
-        ctx.fillStyle = '#1e2433';
-        ctx.fillRect(20, 335, 984, 52);
-        ctx.strokeStyle = currentGaitCode === 'kbalance' ? '#3b82f6' : '#22c55e';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(20, 335, 984, 52);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 24px sans-serif';
-        ctx.fillText(`🐾 MARSHALL GAIT: ${currentGaitName.toUpperCase()} [${currentGaitCode}]${currentTurbo ? ' 💨 TURBO TROT' : ''}`, 512, 370);
-
-        // Controller cheat-sheet footer using VR SVG badges (idle + active -gebruik.svg states)
+        // Dark rounded pill bar with the 5 VR SVG badges (idle + active -gebruik.svg states)
         const stickActive = Boolean(
           (controllers.left && Math.hypot(controllers.left.stick.x, controllers.left.stick.y) > 0.16) ||
           (controllers.right && Math.hypot(controllers.right.stick.x, controllers.right.stick.y) > 0.16)
@@ -830,46 +728,39 @@
           { img: aActive ? vrSvgAssets?.badges?.aActive : vrSvgAssets?.badges?.a, title: 'Zit / sta', sub: '' },
           { img: bActive ? vrSvgAssets?.badges?.bActive : vrSvgAssets?.badges?.b, title: 'Pootje', sub: '' },
         ];
-        const hasBadges = badgeStrip.some((b) => b.img && b.img.complete && b.img.naturalWidth > 0);
-        if (hasBadges) {
-          // Dark rounded pill bar
-          ctx.fillStyle = 'rgba(18, 17, 15, 0.92)';
-          ctx.beginPath();
-          ctx.roundRect(14, 386, 996, 50, 25);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
 
-          const slotW = 976 / badgeStrip.length;
-          badgeStrip.forEach((b, idx) => {
-            const sx = 24 + idx * slotW;
-            if (idx > 0) {
-              ctx.beginPath();
-              ctx.moveTo(sx - 6, 396);
-              ctx.lineTo(sx - 6, 426);
-              ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-              ctx.lineWidth = 1;
-              ctx.stroke();
-            }
-            if (b.img && b.img.complete && b.img.naturalWidth > 0) {
-              ctx.drawImage(b.img, sx, 391, 40, 40);
-            }
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText(b.title, sx + 46, b.sub ? 409 : 416);
-            if (b.sub) {
-              ctx.fillStyle = '#a8a29e';
-              ctx.font = '11px sans-serif';
-              ctx.fillText(b.sub, sx + 46, 425);
-            }
-          });
-        } else {
-          ctx.font = '17px sans-serif';
-          ctx.fillStyle = '#94a3b8';
-          ctx.fillText('🕹️ Stick: Walk & Steer  |  ✊ Grip: Turbo Trot  |  🅰️ Sit/Stand  |  🅱️ Pee Pose  |  🔫 Trigger: Extinguish  |  🇾 Stop', 512, 420);
-        }
+        ctx.fillStyle = 'rgba(18, 17, 15, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 1008, 60, 30);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const slotW = 984 / badgeStrip.length;
+        badgeStrip.forEach((b, idx) => {
+          const sx = 22 + idx * slotW;
+          if (idx > 0) {
+            ctx.beginPath();
+            ctx.moveTo(sx - 8, 20);
+            ctx.lineTo(sx - 8, 56);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          if (b.img && b.img.complete && b.img.naturalWidth > 0) {
+            ctx.drawImage(b.img, sx, 14, 48, 48);
+          }
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.fillText(b.title, sx + 54, b.sub ? 35 : 43);
+          if (b.sub) {
+            ctx.fillStyle = '#a8a29e';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(b.sub, sx + 54, 52);
+          }
+        });
 
         inputTexture.needsUpdate = true;
       }
