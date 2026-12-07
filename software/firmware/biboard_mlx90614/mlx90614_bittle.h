@@ -1,11 +1,15 @@
 #pragma once
 // MLX90614 IR temperature sensor module for Petoi Bittle X (BiBoard V1).
 // Connect the MLX90614 to the BiBoard Grove I2C port (SCL, SDA, 5V, GND).
-// Streams `TEMP:obj=<C>,amb=<C>` over Bluetooth (SerialBT) and USB Serial at 5 Hz
-// so Bittle Studio can forward live fire-meter readings to the Marshall server.
+// Coordinates with OpenCat's IMU task via cameraLockI2c / imuLockI2c so Wire
+// is never accessed concurrently from both ESP32 cores.
+// Streams `TEMP:obj=<C>,amb=<C>` over Bluetooth (SerialBT) and USB Serial at 5 Hz.
 
 #include <Arduino.h>
 #include <Wire.h>
+
+extern bool imuLockI2c;
+extern bool cameraLockI2c;
 
 namespace marshall_mlx90614 {
 
@@ -15,7 +19,6 @@ constexpr uint8_t REG_TOBJECT1 = 0x07;
 constexpr unsigned long STREAM_INTERVAL_MS = 200;  // 5 Hz
 
 static unsigned long lastPollMs = 0;
-static bool initialized = false;
 
 inline uint8_t crc8(uint8_t crc, uint8_t data) {
   crc ^= data;
@@ -25,11 +28,14 @@ inline uint8_t crc8(uint8_t crc, uint8_t data) {
   return crc;
 }
 
-inline bool readReg(uint8_t reg, uint16_t &value) {
+inline bool readRegUnlocked(uint8_t reg, uint16_t &value) {
   Wire.beginTransmission(MLX_ADDR);
   Wire.write(reg);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(MLX_ADDR, (uint8_t)3) != 3) return false;
+  if (Wire.endTransmission(false) != 0) {
+    Wire.endTransmission(true);  // release bus cleanly on error
+    return false;
+  }
+  if (Wire.requestFrom(MLX_ADDR, (uint8_t)3, (uint8_t)true) != 3) return false;
 
   uint8_t lo = Wire.read();
   uint8_t hi = Wire.read();
@@ -47,38 +53,51 @@ inline bool readReg(uint8_t reg, uint16_t &value) {
   return !(value & 0x8000);
 }
 
-inline bool readCelsius(uint8_t reg, float &celsius) {
+inline bool readCelsiusUnlocked(uint8_t reg, float &celsius) {
   uint16_t raw = 0;
-  if (!readReg(reg, raw)) return false;
+  if (!readRegUnlocked(reg, raw)) return false;
   celsius = raw * 0.02f - 273.15f;
   return true;
 }
 
 inline void setup() {
-  // OpenCat already initializes Wire on the BiBoard I2C bus (shared with the Grove I2C port).
-  // SMBus requires <= 100 kHz for reliable MLX90614 reads.
-  Wire.setClock(100000);
-  initialized = true;
+  // Wire is already initialized by OpenCat's initRobot().
 }
 
-// Call this inside OpenCat's main loop(). Non-blocking.
+// Call this inside OpenCat's main loop(). Thread-safe with taskIMU on Core 0.
 template <typename BtStream>
 inline void poll(BtStream &btStream) {
-  if (!initialized) setup();
   unsigned long now = millis();
   if (now - lastPollMs < STREAM_INTERVAL_MS) return;
   lastPollMs = now;
 
+  // Acquire OpenCat's shared I2C lock so taskIMU (Core 0) never collides with Wire
+  cameraLockI2c = true;
+  unsigned long waitStart = millis();
+  while (imuLockI2c) {
+    if (millis() - waitStart > 20) {
+      cameraLockI2c = false;
+      return;
+    }
+    delay(1);
+  }
+
   float ambient = 0.0f;
   float object = 0.0f;
-  if (!readCelsius(REG_TAMBIENT, ambient) || !readCelsius(REG_TOBJECT1, object)) {
-    return;
-  }
+  uint32_t prevClock = Wire.getClock();
+  Wire.setTimeOut(20);
+  Wire.setClock(100000);  // MLX90614 SMBus requires <= 100 kHz
+  bool ok = readCelsiusUnlocked(REG_TAMBIENT, ambient) && readCelsiusUnlocked(REG_TOBJECT1, object);
+  Wire.setClock(prevClock > 0 ? prevClock : 400000);
+
+  cameraLockI2c = false;
+
+  if (!ok) return;
 
   char line[48];
   snprintf(line, sizeof(line), "TEMP:obj=%.2f,amb=%.2f\n", object, ambient);
   btStream.print(line);
-  if (&btStream != &Serial) {
+  if (static_cast<const Stream *>(&btStream) != static_cast<const Stream *>(&Serial)) {
     Serial.print(line);
   }
 }
