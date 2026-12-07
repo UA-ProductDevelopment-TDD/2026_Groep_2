@@ -193,6 +193,13 @@
       align-items: center;
     }
     .phone-controls { display: none; }
+    .phone-controls,
+    .phone-controls * {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     .phone-mode { overflow: hidden; }
     .phone-mode .video-wrapper {
       position: fixed;
@@ -318,6 +325,7 @@
       width: 100%;
       height: 100%;
       display: block;
+      pointer-events: none;
     }
     .phone-right-cluster {
       display: flex;
@@ -338,7 +346,7 @@
       border: none;
       background: transparent;
       cursor: pointer;
-      touch-action: manipulation;
+      touch-action: none;
       filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
       transition: transform 0.1s ease;
     }
@@ -365,7 +373,7 @@
       background: transparent;
       cursor: pointer;
       pointer-events: auto;
-      touch-action: manipulation;
+      touch-action: none;
       filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
       transition: transform 0.1s ease;
     }
@@ -1313,6 +1321,10 @@
 
     initVrSvgAssets().then((assets) => {
       vrSvgAssets = assets;
+    });
+
+    document.querySelector('.phone-controls')?.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
     });
 
     connectWs();
