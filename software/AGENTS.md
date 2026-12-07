@@ -40,6 +40,24 @@ Alle berichtformaten en poorten staan in [`docs/interfaces.md`](../docs/interfac
 - De pomp krijgt altijd een **timeout**, zowel in de firmware als op de server.
 - Een `stop`-bericht of een verbroken verbinding betekent: stilstaan en de pomp uit.
 
+## Openstaande punten van het prototype (review PR #4)
+
+Bewust nog niet opgelost. Pak ze op voor het prototype de basis van de eindversie wordt.
+
+**Kalibratie:**
+
+- De branddetectiemeter gebruikt voorlopige waarden: volle uitslag bij +35 °C, drempel `detected` bij `level` 45 (server en dashboard). Vastleggen na tests met een theelichtje.
+
+**Kleinere punten:**
+
+- Afwijkingen van de afspraken, vast te leggen in `docs/beslissingen.md` of recht te zetten: geen Docker, poorten 8000/8443 in plaats van 443, en een `openssl`-certificaat in plaats van `mkcert`.
+- In de code en de docs staat "Meta Quest 2"; we hebben een Quest 3.
+- Three.js komt van unpkg (CDN) en werkt dus niet op een netwerk zonder internet.
+- Het testdashboard (`server/static/`) overlapt met de webapp van het UI-team.
+- De losse camerasimulator kan een YouTube-video downloaden met `yt-dlp`. De prototypelauncher kiest standaard `synthetic`.
+- De scripts zijn bash (`hostname -I`, `.venv/bin`) en werken niet zomaar op Windows.
+- Na te kijken op de hardware: of de WebSocket van OpenCat op poort 81 ruwe tekstcommando's zoals `kwkF` aanvaardt, zoals `bittle_driver.py` ze nu verstuurt.
+
 ## Hergebruik
 
 - **Bittle Studio:** de blus-pose ontwerpen en testen in de simulator; export naar `PetoiRobot`-scripts.

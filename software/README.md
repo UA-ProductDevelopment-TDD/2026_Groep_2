@@ -2,14 +2,84 @@
 
 Firmware and code that drives the add-on.
 
-Put here:
+## Livebeeld met de Seeed XIAO ESP32-S3 Sense
 
-- Firmware for the robot and the add-on
-- Scripts and tools that talk to the robot
-- Tests
-- Build and flash instructions
+### Firmware uploaden
 
-Document how to build, flash and run the code in this file as soon as there is something to run.
+1. Klik de Sense-uitbreiding met de camera op de XIAO, sluit de wifi-antenne aan en verbind de XIAO met de laptop via een USB-datakabel.
+2. Kopieer `software/firmware/xiao_camera/secrets.example.h` naar `secrets.h` in dezelfde map. Vul de naam en het wachtwoord van het 2,4 GHz-netwerk in. Verbind de laptop en de XIAO met hetzelfde netwerk. Gebruik bijvoorbeeld een eigen router of hotspot.
+3. Open [xiao_camera.ino](firmware/xiao_camera/xiao_camera.ino) in de Arduino IDE. Selecteer **XIAO_ESP32S3** uit **esp32 by Espressif Systems** en zet **PSRAM** op **OPI PSRAM** en **USB CDC On Boot** op **Enabled**. Upload naar de USB-poort van de XIAO. De pinnen en PSRAM-instellingen staan in de [camerahandleiding van Seeed](https://wiki.seeedstudio.com/xiao_esp32s3_camera_usage/) en het [Espressif-voorbeeld](https://github.com/espressif/arduino-esp32/blob/master/libraries/ESP32/examples/Camera/CameraWebServer/camera_pins.h).
+4. Open de seriële monitor op **115200 baud** en druk desnoods op RESET. Kopieer het IP-adres uit de regel `Camera stream: http://…:81/stream`.
+
+Hetzelfde kan met Arduino CLI. Vervang `<usb-poort>` door de poort die `arduino-cli board list` voor de XIAO toont.
+
+```sh
+arduino-cli compile --upload -p '<usb-poort>' --fqbn esp32:esp32:XIAO_ESP32S3:PSRAM=opi software/firmware/xiao_camera
+arduino-cli monitor -p '<usb-poort>' -c baudrate=115200
+```
+
+### Livebeeld testen
+
+1. Maak of bewerk `.env` in de reporoot. Voeg `CAMERA_IP='<camera-ip>'` toe met het adres uit de seriële monitor. `.env` gebruikt Bash-toewijzingen. `.env` en `secrets.h` worden door Git genegeerd.
+2. Start het prototype met `bash software/run_prototype.sh` vanuit de reporoot. Het script gebruikt de XIAO zodra `CAMERA_IP` of `CAMERA_STREAM_URL` is ingesteld. Zonder cameraconfiguratie start de lokale simulator met synthetisch beeld.
+3. Open op de laptop `http://localhost:8000/`. Beweeg de camera en controleer of het beeld en de camerastatus volgen. Open op de gsm `http://<laptop-ip>:8000/` en op de Quest 3 `https://<laptop-ip>:8443/` met een vertrouwd lokaal certificaat. Open beide tegelijk om te controleren of ze hetzelfde livebeeld zien.
+4. Onderbreek de USB-voeding van de XIAO. De camerastatus valt na ongeveer drie seconden weg. Sluit de XIAO opnieuw aan. Het beeld hoort automatisch terug te keren zolang het IP-adres gelijk blijft. Reserveer indien mogelijk het IP-adres in de router.
+
+Je kunt het livebeeld testen met alleen de XIAO en de laptop. De MLX90614 blijft aangesloten op het BiBoard en stuurt de temperatuur apart door.
+
+## Video Stream & WebXR Server Prototype
+
+Quick prototype for testing WiFi camera video streaming into the main FastAPI server and out to both a 2D web browser and a Meta Quest 2 WebXR VR session.
+
+### Components
+
+- [`server/main.py`](server/main.py): Main FastAPI bridge server.
+  - Accepts video streams over WiFi via **Push** (`WS /ws/camera` or `POST /api/camera/frame`) and **Pull** (`CAMERA_STREAM_URL` / `CAMERA_IP` multipart MJPEG).
+  - Broadcasts live video to browsers via `GET /stream` (MJPEG), `GET /frame.jpg`, and binary WebSocket frames on `WS /ws`.
+  - Implements the JSON WebSocket telemetry/control protocol from [`docs/interfaces.md`](../docs/interfaces.md) (`status`, `fire`, `drive`, `extinguish`, `stop`).
+- [`server/bittle_driver.py`](server/bittle_driver.py): Robot driver translating joystick & VR controller inputs into Petoi OpenCat gaits based on **Bittle Studio** (`kwkF`, `ktrF`, `kwkL`, `kwkR`, `kbk`, `kbalance`, `ksit`, `kpee`, `khi`).
+- [`server/static/index.html`](server/static/index.html): Web & WebXR (Three.js) application with a 2D MJPEG view, fire detection meter, manual drive controls, and an **"Enter VR"** mode for Meta Quest 2 featuring **intuitive walking** (thumbstick drive, grip turbo trot, A sit/stand, B/trigger extinguish pose, X wave, Y stop).
+- [`camera_sim/simulator.py`](camera_sim/simulator.py): Simulated XIAO ESP32-S3 Sense camera + MLX90614 thermal sensor server.
+  - Streams an animated Bittle POV with a flickering tea-light flame (or a webcam/video file via `--source 0` or `--source video.mp4`).
+  - Both pushes frames to the main server (`ws://<server-ip>:8000/ws/camera`) and serves an ESP32-compatible MJPEG stream at `http://<sim-ip>:8081/stream`.
+
+### Quick Start (One Command)
+
+```sh
+bash software/run_prototype.sh
+```
+
+This requires Python 3.11 or newer. It generates local HTTPS certificates in `certs/` for WebXR and launches:
+1. **Main Server (HTTP):** `http://<laptop-ip>:8000`
+2. **Main Server (HTTPS for Meta Quest 2 WebXR):** `https://<laptop-ip>:8443`
+3. **Camera Simulator** (when no camera is configured): `http://<laptop-ip>:8081/stream` (pushing live frames to the main server)
+
+To run the camera simulator on another laptop/device over WiFi and stream to the main server:
+
+```sh
+software/.venv/bin/python software/camera_sim/simulator.py --push ws://<MAIN_SERVER_IP>:8000/ws/camera
+```
+
+---
+
+## Heat sensor on the dog (BiBoard) -> dashboard over WiFi
+
+[`firmware/bittle_heat_sensor/`](firmware/bittle_heat_sensor/bittle_heat_sensor.ino) reads the DFRobot MLX90614 (I2C 0x5A) on the BiBoard V1 and POSTs the readings to `POST /api/sensor` on the server. The dashboard (and VR) then shows the real temperature and fire meter, and the header badge says **Heat sensor: LIVE (MLX90614)**. A real sensor overrides the simulator's fake values automatically.
+
+> **Warning:** this test sketch replaces the OpenCat firmware on the BiBoard. The dog will not walk until you flash OpenCat again (Petoi Desktop App, or the OpenCatEsp32 fork).
+
+1. Plug the sensor into a **Grove I2C** port of the BiBoard (the I2C bus is GPIO21 SDA / GPIO22 SCL).
+2. `cp software/firmware/bittle_heat_sensor/secrets.example.h software/firmware/bittle_heat_sensor/secrets.h` and fill in the WiFi name, password and the laptop IP (`hostname -I`). The dog needs a **2.4 GHz** network (on an iPhone hotspot: enable "Maximize Compatibility"). `secrets.h` is ignored by Git.
+3. Compile and upload (the port is usually `/dev/ttyACM0` or `/dev/ttyUSB0`; check with `arduino-cli board list`):
+
+```sh
+arduino-cli compile -u -p /dev/ttyACM0 --fqbn esp32:esp32:esp32 software/firmware/bittle_heat_sensor
+arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200
+```
+
+The serial monitor lists the I2C devices it finds (the MLX90614 shows up as `0x5A`), the dog's IP address and the server's HTTP status for every few readings.
+
+---
 
 ## Tests
 
