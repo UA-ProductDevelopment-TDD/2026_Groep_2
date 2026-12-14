@@ -9,7 +9,6 @@ gait and action commands based on Bittle Studio (catalog.js & bittle_link.py):
 - `kbk`  / `kbkL` / `kbkR`: walk backward / reverse veer
 - `kbalance`: balanced standing stance (neutral stop)
 - `ksit` / `kup`: sit down / stand up
-- `kpee`: pee pose (Marshall's fire extinguishing stance)
 - `khi`: wave hello
 
 Dispatches commands over:
@@ -50,7 +49,6 @@ MOTION_NAMES: dict[str, str] = {
     "kbalance": "Balance (Stop)",
     "ksit": "Sit Down",
     "kup": "Stand Up",
-    "kpee": "Pee Pose (Extinguish)",
     "khi": "Wave Hello",
     "krest": "Rest",
 }
@@ -319,7 +317,7 @@ class BittleDriver:
         return mapping
 
     async def execute_action(self, action: str) -> str:
-        """Execute a discrete motion action (e.g. 'ksit', 'kup', 'kpee', 'khi', 'kbalance')."""
+        """Execute a discrete motion action (e.g. 'ksit', 'kup', 'khi', 'kbalance')."""
         cmd = action.strip()
         if cmd == "toggle_sit":
             cmd = "kup" if self.is_sitting else "ksit"

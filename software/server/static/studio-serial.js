@@ -3,7 +3,7 @@
   "use strict";
 
   const relayUrl = "ws://127.0.0.1:8000/ws/studio-serial";
-  const motion = /^k(?:wk[FLR]|tr[FLR]|bk[LR]?|balance|sit|up|pee|hi)$/;
+  const motion = /^k(?:wk[FLR]|tr[FLR]|bk[LR]?|balance|sit|up|hi)$/;
   const tempCompact = /TEMP:obj=(-?\d+(?:\.\d+)?),amb=(-?\d+(?:\.\d+)?)/i;
   const tempVerbose = /Ambient:\s*(-?\d+(?:\.\d+)?)\s*C\s+Object:\s*(-?\d+(?:\.\d+)?)\s*C/i;
 

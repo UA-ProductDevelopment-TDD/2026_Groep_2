@@ -528,7 +528,7 @@
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;">
           <button class="btn" id="btn-sit" style="background: #374151; font-size: 0.85rem; padding: 8px;">🪑 Sit / Stand</button>
-          <button class="btn" id="btn-pee" style="background: #0284c7; font-size: 0.85rem; padding: 8px;">💦 Pee Pose (kpee)</button>
+          <button class="btn" id="btn-spray" style="background: #0284c7; font-size: 0.85rem; padding: 8px;">💦 Hold to Spray</button>
           <button class="btn" id="btn-hi" style="background: #374151; font-size: 0.85rem; padding: 8px;">👋 Wave (khi)</button>
           <button class="btn" id="btn-balance" style="background: #374151; font-size: 0.85rem; padding: 8px;">🟢 Balance</button>
         </div>
@@ -1284,9 +1284,21 @@
       sendJson({ type: 'action', command: 'toggle_sit' });
     });
 
-    document.getElementById('btn-pee').addEventListener('click', () => {
-      sendJson({ type: 'action', command: 'kpee' });
+    const btnSpray = document.getElementById('btn-spray');
+    let desktopSpraying = false;
+    function stopDesktopSpray() {
+      if (!desktopSpraying) return;
+      desktopSpraying = false;
+      sendJson({ type: 'spray', active: false });
+    }
+    btnSpray.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || desktopSpraying) return;
+      desktopSpraying = true;
+      sendJson({ type: 'spray', active: true });
     });
+    btnSpray.addEventListener('pointerup', stopDesktopSpray);
+    btnSpray.addEventListener('pointercancel', stopDesktopSpray);
+    btnSpray.addEventListener('pointerleave', stopDesktopSpray);
 
     document.getElementById('btn-hi').addEventListener('click', () => {
       sendJson({ type: 'action', command: 'khi' });

@@ -174,7 +174,7 @@ def on_gait_changed(mapping: DriveMapping) -> None:
 driver = BittleDriver(on_gait_change=on_gait_changed)
 state = StreamState(studio_mode=driver.studio_mode)
 DRIVE_TIMEOUT = 0.5
-ALLOWED_ACTIONS = {"ksit", "kup", "kpee", "khi", "kbalance", "toggle_sit"}
+ALLOWED_ACTIONS = {"ksit", "kup", "khi", "kbalance", "toggle_sit"}
 control_lock = asyncio.Lock()
 control_client: WebSocket | None = None
 drive_deadline: float | None = None
@@ -377,14 +377,11 @@ async def simulate_extinguish_routine() -> None:
     await asyncio.sleep(1.2)
 
     await broadcast_json({"type": "extinguish_state", "state": "positioning"})
-    await driver.send_command("kwkR")  # turn around to rear nozzle
-    await asyncio.sleep(1.5)
     await driver.send_command("kbalance")
     await asyncio.sleep(0.3)
 
     await broadcast_json({"type": "extinguish_state", "state": "spraying"})
-    await driver.execute_action("kpee")  # lift leg in pee pose to spray
-    await asyncio.sleep(0.4)
+    await asyncio.sleep(0.2)
 
     tick_sec = 0.1
     drain_per_tick = (100.0 / TANK_EMPTY_SECONDS) * tick_sec
