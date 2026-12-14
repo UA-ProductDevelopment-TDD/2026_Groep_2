@@ -18,7 +18,7 @@
 
 // you can also activate the following modes by the 'X' token defined in src/OpenCat.h
 #define VOICE                     // Petoi Grove voice module
-#define ULTRASONIC                // for Petoi RGB ultrasonic distance sensor
+// #define ULTRASONIC                // Disabled: Grove UART2 TX (GPIO 10) drives the Marshall MOSFET water pump
 #define PIR                       // for PIR (Passive Infrared) sensor
 #define DOUBLE_TOUCH              // for double touch sensor
 #define DOUBLE_LIGHT              // for double light sensor
@@ -29,6 +29,7 @@
 // #define ROBOT_ARM                 // for attaching head clip arm
 #include "src/OpenCat.h"
 #include "src/mlxHeatSensor.h"
+#include "src/pump_mosfet.h"
 
 void setup() {
   // put your setup code here, to run once:
@@ -39,6 +40,7 @@ void setup() {
     ;  // empty buffer
   initRobot();
   initMlxHeatSensor();
+  marshall_pump::setup();
 }
 
 void loop() {
@@ -80,6 +82,7 @@ void loop() {
 #endif
 
   mlxLoop();
+  marshall_pump::poll();
 }
 
 #ifdef QUICK_DEMO  // enter XQ in the serial monitor to activate the following section

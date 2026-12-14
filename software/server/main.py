@@ -42,7 +42,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 UI_ASSETS_DIR = Path(__file__).resolve().parents[2] / "ui-ux" / "marshall-ui-svg"
 MAX_CAMERA_FRAME_BYTES = 1024 * 1024
 STUDIO_ORIGINS = ("http://127.0.0.1:8765", "http://localhost:8765")
-PUMP_PIN = 25
+PUMP_PIN = 10
 TANK_EMPTY_SECONDS = 30.0  # Full water tank empties in 30 seconds of spraying
 SPRAY_BURST_SECONDS = 3.0  # Duration of one extinguish spray burst (<= 5s firmware safety cutoff)
 
@@ -327,7 +327,7 @@ async def send_pump(on: bool) -> None:
         with contextlib.suppress(Exception):
             await driver.studio_socket.send_json({"type": "pump", "pin": PUMP_PIN, "on": on})
     else:
-        await driver.send_command(f"W{PUMP_PIN} {1 if on else 0}")
+        await driver.send_command(f"W{PUMP_PIN} {1 if on else 0}~")
 
 
 async def hold_spray_loop() -> None:

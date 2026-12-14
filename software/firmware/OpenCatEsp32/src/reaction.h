@@ -1,5 +1,6 @@
 #include "esp32-hal.h"
 #include <stdio.h>
+#include "pump_mosfet.h"
 
 // Async web server function declarations
 #ifdef WEB_SERVER
@@ -1075,6 +1076,18 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
       case T_READ:
       case T_WRITE:
         {  // indexed joint motions: joint0, angle0, joint1, angle1, ... (binary encoding)
+          if (token == T_WRITE && cmdLen >= 3 && isdigit((unsigned char)newCmd[0])) {
+            int pin = -1, val = 0;
+            if (sscanf(newCmd, "%d %d", &pin, &val) == 2 && pin >= 0) {
+              if (pin == marshall_pump::PUMP_PIN)
+                marshall_pump::set(val != 0);
+              else {
+                pinMode((uint8_t)pin, OUTPUT);
+                digitalWrite((uint8_t)pin, val != 0 ? HIGH : LOW);
+              }
+            }
+            break;
+          }
           if (cmdLen < 2)
             manualHeadQ = false;
           else {
@@ -1105,8 +1118,12 @@ void reaction() {  // Reminder:  reaction() is repeatedly called in the "forever
                     uint8_t(newCmd[i + 2]));  // analog value can go up to 255.
                                               // the value was packed as unsigned byte by ardSerial
                                               // but casted by readSerial() as signed char and saved into newCmd.
-                } else if (newCmd[i] == TYPE_DIGITAL)
-                  digitalWrite((uint8_t)newCmd[i + 1], (uint8_t)newCmd[i + 2]);
+                } else if (newCmd[i] == TYPE_DIGITAL) {
+                  if ((uint8_t)newCmd[i + 1] == marshall_pump::PUMP_PIN)
+                    marshall_pump::set((uint8_t)newCmd[i + 2] != 0);
+                  else
+                    digitalWrite((uint8_t)newCmd[i + 1], (uint8_t)newCmd[i + 2]);
+                }
               } else if (token == T_READ) {  // Read a/d pin
                 // 34 35 36 37 38 39 97 100
                 // "  #  $  %  &  '  a  d
