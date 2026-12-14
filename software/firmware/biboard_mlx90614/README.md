@@ -10,7 +10,7 @@ TEMP:obj=24.35,amb=22.10
 
 Bittle Studio (`studio-serial.js`) vangt deze lijnen op en stuurt ze door naar de Marshall-server (`/ws/studio-serial`), waarna de branddetectiemeter op gsm en VR live bijwerkt.
 
-2. **`pump_mosfet.h`** — stuurt de waterpomp aan via een logic-level MOSFET op **GPIO 25** (Grove Digital/UART-poort: `IO25`, `IO26`, `5V`, `GND`). De module forceert een harde veiligheidstimeout (`MAX_SPRAY_MS = 5000`, 5 seconden) zodat de pomp altijd automatisch uitgaat, ook als Bluetooth of WiFi wegvalt. Vanaf de server wordt de pomp geschakeld met `W25 1` (aan) en `W25 0` (uit).
+2. **`pump_mosfet.h`** — stuurt de waterpomp aan via een logic-level MOSFET op **GPIO 10** (`UART_TX2`, de `TX`-pin op de Grove `RX TX 5V GND`-poort van BiBoard V1.0: `RX=GPIO9`, `TX=GPIO10`, `5V`, `GND`). De module forceert een harde veiligheidstimeout (`MAX_SPRAY_MS = 5000`, 5 seconden) zodat de pomp altijd automatisch uitgaat, ook als Bluetooth of WiFi wegvalt. Vanaf de server wordt de pomp geschakeld met `W10 1~` (aan) en `W10 0~` (uit).
 
 ## Inbouwen in OpenCatEsp32
 
@@ -36,4 +36,4 @@ Bittle Studio (`studio-serial.js`) vangt deze lijnen op en stuurt ze door naar d
      marshall_mlx90614::poll(Serial);
    #endif
    ```
-   Schakel de pomp vanuit de seriële/WebSocket-handler met `marshall_pump::set(true)` / `marshall_pump::set(false)` (of via het standaard OpenCat `W25 1` / `W25 0` commando).
+   Schakel de pomp vanuit de seriële/WebSocket-handler met `marshall_pump::set(true)` / `marshall_pump::set(false)` (of via het standaard OpenCat `W10 1~` / `W10 0~` commando).

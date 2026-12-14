@@ -2,7 +2,7 @@
 
 De afspraken over hoe de onderdelen met elkaar praten. Het UI-team en het Software-team schrijven hun code apart (vaak met AI), dus dit bestand is de enige bron van waarheid. Wijzig eerst dit bestand, en pas daarna de code aan beide kanten.
 
-Status: **werkend prototype** (getest met Meta Quest, gsm, BiBoard V1, XIAO ESP32-S3 Sense, MLX90614 via WiFi of Bluetooth/Studio, MOSFET-pomp op GPIO 25 en Marshall SVG UI).
+Status: **werkend prototype** (getest met Meta Quest, gsm, BiBoard V1, XIAO ESP32-S3 Sense, MLX90614 via WiFi of Bluetooth/Studio, MOSFET-pomp op GPIO 10 en Marshall SVG UI).
 
 ## Overzicht
 
@@ -39,9 +39,9 @@ Elk bericht is één JSON-object met een veld `type`.
 | `type` | Velden | Betekenis |
 |---|---|---|
 | `drive` | `x`, `y`: getal van -1 tot 1; `turbo` (optioneel, bool) | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Herhaal de joystickstand tijdens het rijden maximaal 10 keer per seconde. Na 500 ms zonder nieuw rijbericht van de actieve bestuurder stuurt de server een stopcommando. Met `turbo: true` draaft de robot (`ktrF`, ...) in plaats van te stappen. |
-| `spray` | `active`: bool | Hold-to-spray pompbesturing op GPIO 25 (`W25 1`/`W25 0`). `active: true` zet de pomp aan (max. 5 s veiligheidstimeout, laat de 30 s watertank leeglopen); `active: false` zet de pomp meteen uit. |
+| `spray` | `active`: bool | Hold-to-spray pompbesturing op GPIO 10 (`W10 1~`/`W10 0~`). `active: true` zet de pomp aan (max. 5 s veiligheidstimeout, laat de 30 s watertank leeglopen); `active: false` zet de pomp meteen uit. |
 | `extinguish` | — | Start de automatische blusroutine (actie 2). |
-| `stop` | — | Noodstop. De server stopt de robot, zet de pomp meteen uit (`W25 0`) en breekt elke actieve spuit- of blusroutine af, ook bij verbreking van de actieve besturingsverbinding. Een enkel `kbalance`-commando krijgt voorrang op een actieve WebSocket-taak op het BiBoard. |
+| `stop` | — | Noodstop. De server stopt de robot, zet de pomp meteen uit (`W10 0~`) en breekt elke actieve spuit- of blusroutine af, ook bij verbreking van de actieve besturingsverbinding. Een enkel `kbalance`-commando krijgt voorrang op een actieve WebSocket-taak op het BiBoard. |
 | `action` | `command`: string (bijv. `ksit`, `kup`, `khi`, `kbalance`, of `toggle_sit`) | Voert een van de genoemde commando’s uit. `toggle_sit` wisselt tussen zitten (`ksit`) en rechtstaan (`kup`). |
 | `subscribe_frames` | `enabled` (bool, standaard `true`) | Optioneel. Vraagt de server om het camerabeeld ook als binaire JPEG-frames over deze WebSocket te sturen (voor de VR-textuur). Een client die dit niet stuurt, krijgt alleen JSON. |
 
@@ -121,7 +121,7 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 - Studio opent de WebSocket wanneer het een echte seriële verbinding heeft en stuurt de ontvangen OpenCat-commandogroepen naar dezelfde poort als zijn eigen console. Het berichtformaat is hetzelfde als voor de BiBoard-WebSocket. De server verwerkt de besturing pas wanneer Studio is verbonden.
 - Deze modus gebruikt uitsluitend de seriële verbinding van Studio. `BITTLE_STUDIO=1`, automatische IP-detectie en directe BiBoard-aansturing zijn in deze modus uitgeschakeld.
 - De rijtimeout en noodstop sturen `kbalance` via Studio. Bij verlies van de WebSocket vraagt Studio de balanshouding aan zolang de seriële poort beschikbaar is. Een weggevallen Bluetooth-link kan geen stopcommando ontvangen.
-- **Pompcommando's via `/ws/studio-serial`:** de server stuurt `{ "type": "pump", "pin": 25, "on": true|false }`, waarop `studio-serial.js` `W25 1` of `W25 0` naar het BiBoard schrijft (en automatisch `W25 0` bij verbreken van de WebSocket).
+- **Pompcommando's via `/ws/studio-serial`:** de server stuurt `{ "type": "pump", "pin": 10, "on": true|false }`, waarop `studio-serial.js` `W10 1~` of `W10 0~` naar het BiBoard schrijft (en automatisch `W10 0~` bij verbreken van de WebSocket).
 - **Warmtetelemetrie via `/ws/studio-serial`:** het BiBoard stuurt over Bluetooth SPP / USB Serial elke 200 ms (5 Hz) `TEMP:obj=<C>,amb=<C>`; `studio-serial.js` vangt deze regels op en stuurt `{ "type": "sensor", "temperature": <°C>, "ambient": <°C> }` naar de server.
 
 ## Server en Warmtesensor (MLX90614)
@@ -136,6 +136,6 @@ De MLX90614 hangt aan de Grove I2C-poort van het BiBoard V1 (SDA = GPIO 21, SCL 
 
 ## Pomp (MOSFET op BiBoard)
 
-- **Pin:** **GPIO 25** (Grove Digital/UART-poort op BiBoard V1), aangestuurd via `W25 1` (aan) en `W25 0` (uit).
+- **Pin:** **GPIO 10** (`UART_TX2`, de `TX`-pin op de Grove `RX TX 5V GND`-poort van BiBoard V1), aangestuurd via `W10 1~` (aan) en `W10 0~` (uit).
 - **Veiligheidstimeout:** `software/firmware/biboard_mlx90614/pump_mosfet.h` forceert een harde firmware-cutoff na **5 seconden** (`MAX_SPRAY_MS = 5000`), ook als de verbinding wegvalt. De server hanteert eveneens een 5 s limiet en zet de pomp meteen uit bij `stop` of verbindingsverlies.
 - **Watertank-simulatie:** zolang er nog geen fysieke waterniveausensor is aangesloten, loopt `water` in de server tijdens het spuiten lineair leeg in **30 seconden** (`TANK_EMPTY_SECONDS = 30.0`).

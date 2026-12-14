@@ -15,7 +15,7 @@ Lees eerst de [`AGENTS.md`](../AGENTS.md) in de root voor het volledige project.
 ## Aandachtspunten
 
 - De lens van de warmtesensor en de camera mag geen water krijgen. Omdat de spuitmond nu langs de kop zit (dicht bij de camera en de warmtesensor), is extra afscherming tegen spatten nodig.
-- De pomp (aangestuurd via MOSFET op BiBoard **GPIO 25**, Grove Digital/UART-poort), de MLX90614 (aangesloten op BiBoard Grove I2C, **GPIO 21/22**), de buck-converter en de waterniveausensor moeten ook een plaats krijgen (zie [`docs/componenten.md`](../docs/componenten.md)).
+- De pomp (aangestuurd via MOSFET op BiBoard **GPIO 10**, `TX` op de Grove `RX TX 5V GND`-poort), de MLX90614 (aangesloten op BiBoard Grove I2C, **GPIO 21/22**), de buck-converter en de waterniveausensor moeten ook een plaats krijgen (zie [`docs/componenten.md`](../docs/componenten.md)).
 - Print de tank in **PETG**: dat is beter waterdicht dan PLA.
 - Test de lastverdeling eerst in simulatie met [Bittle_URDF](https://github.com/UA-ProductDevelopment-TDD/Bittle_URDF) en Bittle Studio, en daarna met gewichten op de echte robot.
 

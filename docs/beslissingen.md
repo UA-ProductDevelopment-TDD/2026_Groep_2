@@ -40,6 +40,8 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 33 | 2026-12-07 | Waterpomp via MOSFET op **GPIO 25** (Grove Digital/UART-poort van BiBoard V1), aangestuurd via `W25 1`/`W25 0` met harde 5 s veiligheidstimeout (`pump_mosfet.h` en server) en 30 s watertank-simulatie | GPIO 25 is een vrije uitgang op de Grove-poort; dubbele timeout voorkomt dat de pomp blijft lopen bij verbindingsverlies. |
 | 34 | 2026-12-07 | Manueel spuiten (*hold-to-spray*): op gsm via ingedrukt houden van de spuitknop (met landscape fullscreen en iOS long-press fix); in VR via LT indrukken (vergrendelen) + RT ingedrukt houden (spuiten), zonder automatische plas-pose | Directere besturing voor het kind; tweehandige bediening (LT + RT) in VR voorkomt per ongeluk spuiten. |
 | 35 | 2026-12-14 | Spuitmond/waterbuisje langs de kop van de robot (voorwaarts richten) in plaats van tussen de achterpoten; geen plas-pose (`kpee`) of omdraaien meer om te blussen | Eenvoudiger en nauwkeuriger richten met het camerabeeld op de kop; de robot hoeft niet meer om te draaien of een plas-pose aan te nemen. |
+| 36 | 2026-12-14 | Pomppin verplaatst van GPIO 25 naar **GPIO 10** (`UART_TX2`, de `TX`-pin op de externe Grove `RX TX 5V GND`-poort van BiBoard V1.0), aangestuurd via `W10 1~`/`W10 0~` (vervangt pin uit #33) | Op BiBoard V1.0 zitten GPIO 25/26 aan de interne spraakmodule; de externe Grove `RX TX 5V GND`-connector gebruikt GPIO 9 (`RX`) en GPIO 10 (`TX`). |
+| 37 | 2026-12-14 | Waterpomp: **CONJOIN CJWP08-AB03A10 (3,3 V DC)** | Zeer compact en licht micro-membraanpompje met laag stroomverbruik (~95–120 mA); aangestuurd via MOSFET op GPIO 10 + flyback-diode op 3,3 V-voeding. |
 
 ## Nog te beslissen
 
