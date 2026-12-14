@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Marshall — Bittle X Firefighter HUD & WebXR Stream</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1c2029;
+      --border: #2e3442;
+      --accent: #ef4444;
+      --accent-amber: #f59e0b;
+      --ok: #22c55e;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #262b38;
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    .dot.online { background: var(--ok); }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .video-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #090a0d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #mjpeg-view {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    #vr-canvas-container {
+      width: 100%;
+      height: 220px;
+      background: #08090c;
+      border-top: 1px solid var(--border);
+      position: relative;
+    }
+    .vr-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #161922;
+      border-top: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .meter-track {
+      width: 100%;
+      height: 24px;
+      background: #111318;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin: 8px 0;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b82f6 0%, #f59e0b 55%, #ef4444 100%);
+      transition: width 0.18s ease-out;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.92rem;
+      margin-top: 6px;
+    }
+    .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: white;
+      background: #2563eb;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-vr { background: #7c3aed; }
+    .btn-extinguish { background: #ea580c; width: 100%; margin-bottom: 8px; }
+    .btn-stop { background: #dc2626; width: 100%; }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .dpad button {
+      padding: 14px 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #262b38;
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+    }
+    .dpad button:active { background: #3b82f6; }
+    .mode-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .phone-controls { display: none; }
+    .phone-controls,
+    .phone-controls * {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .phone-mode { overflow: hidden; }
+    .phone-mode .video-wrapper {
+      position: fixed;
+      inset: 0;
+      height: 100%;
+      z-index: 10;
+    }
+    .phone-mode #mjpeg-view { object-fit: cover; }
+    .phone-mode .phone-controls {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top))
+               max(12px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom))
+               max(12px, env(safe-area-inset-left));
+      pointer-events: none;
+    }
+    .phone-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .phone-toolbar { align-items: flex-end; }
+    .phone-heat {
+      width: min(100%, 204px);
+      margin: 6px 0 0 auto;
+      padding: 8px 10px;
+      border: 1px solid #ffffff5c;
+      border-radius: 10px;
+      background: #171b22ed;
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .phone-heat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #phone-heat-source { color: #d1d5db; }
+    .phone-heat .meter-track { height: 8px; margin: 4px 0; }
+    .phone-controls button {
+      min-height: 48px;
+      pointer-events: auto;
+    }
+    .phone-top-bar { flex-wrap: wrap; }
+    .phone-back, .phone-fullscreen, .phone-status {
+      background: #171b22ed;
+      border: 1px solid #ffffff5c;
+    }
+    .phone-fullscreen { padding-inline: 10px; }
+    .phone-fullscreen-error {
+      width: fit-content;
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #171b22ed;
+      font-size: 0.82rem;
+    }
+    .phone-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #111827;
+      border: 2px solid #e5e7eb;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      pointer-events: auto;
+    }
+    .phone-status small { display: block; color: #4b5563; font-size: 0.72rem; }
+    .phone-status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+      flex-shrink: 0;
+    }
+    .phone-status-dot.online { background: #22c55e; }
+    .phone-top-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .phone-pad {
+      grid-template-columns: repeat(3, clamp(48px, 15vw, 64px));
+      gap: 4px;
+      margin: 0;
+    }
+    .phone-pad button {
+      background: #171b22ed;
+      border-color: #ffffff65;
+      padding: 0;
+      font-size: 1.2rem;
+    }
+    .phone-pad button:disabled { opacity: 0.55; }
+    .phone-forward { grid-column: 2; }
+    .phone-left { grid-area: 2 / 1; }
+    .phone-right { grid-area: 2 / 3; }
+    .phone-reverse { grid-area: 3 / 2; }
+    .phone-joystick {
+      width: clamp(132px, 34vw, 184px);
+      aspect-ratio: 310 / 316;
+      touch-action: none;
+      user-select: none;
+      pointer-events: auto;
+      cursor: grab;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+    }
+    .phone-joystick.is-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .phone-joystick svg,
+    .phone-water-arc svg,
+    .phone-spray-btn svg,
+    .phone-emote-btn img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+    .phone-right-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .phone-emotes {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .phone-emote-btn {
+      width: clamp(56px, 15vw, 72px);
+      height: clamp(56px, 15vw, 72px);
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      touch-action: none;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+      transition: transform 0.1s ease;
+    }
+    .phone-emote-btn:active { transform: scale(0.92); }
+    .phone-spray-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+    .phone-water-arc {
+      width: clamp(68px, 18vw, 94px);
+      aspect-ratio: 220 / 330;
+      margin-left: -26px;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+    }
+    .phone-spray-btn {
+      width: clamp(104px, 28vw, 142px);
+      aspect-ratio: 304 / 352;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: none;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+      transition: transform 0.1s ease;
+    }
+    .phone-spray-btn:active,
+    .phone-spray-btn.is-spraying { transform: scale(0.94); filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.85)); }
+    .phone-stop {
+      background: #b91c1c;
+      border: 2px solid #fecaca;
+      border-radius: 999px;
+      padding-inline: 20px;
+      align-self: flex-end;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🐾 Marshall Firefighter — Video &amp; WebXR Server</span>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <span class="badge"><span id="ws-dot" class="dot"></span> Server WS: <strong id="ws-status">Connecting</strong></span>
+      <span class="badge"><span id="cam-dot" class="dot"></span> Camera WiFi: <strong id="cam-status">Offline</strong></span>
+      <span class="badge"><span id="sensor-dot" class="dot"></span> Heat sensor: <strong id="sensor-status">No data</strong></span>
+      <span class="badge">Stream FPS: <strong id="fps-val">0.0</strong></span>
+      <span class="badge">🐾 Dog Gait: <strong id="header-gait-val" style="color: #60a5fa;">Balance [kbalance]</strong></span>
+      <span class="badge">Battery: <strong id="bat-val">7.6 V</strong></span>
+      <span class="badge">Water: <strong id="water-val">100%</strong></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="video-card">
+      <div class="video-wrapper">
+        <!-- Live 2D MJPEG stream from /stream -->
+        <img id="mjpeg-view" src="/stream" alt="Marshall Live Camera Stream" crossorigin="anonymous" />
+        <div class="phone-controls" aria-label="Phone controls">
+          <div>
+            <div class="phone-bar phone-top-bar">
+              <div class="phone-top-left">
+                <span class="phone-status" role="status">
+                  <span id="phone-status-dot" class="phone-status-dot"></span>
+                  <span>
+                    <strong id="phone-status">Verbinden…</strong>
+                    <small id="phone-video-status"></small>
+                  </span>
+                </span>
+                <div class="mode-actions">
+                  <button id="exit-phone-btn" class="btn phone-back" type="button">← Back</button>
+                  <button id="phone-fullscreen-btn" class="btn phone-fullscreen" type="button" hidden>Full screen</button>
+                </div>
+              </div>
+              <div class="phone-emotes">
+                <button id="phone-emote-sit" class="phone-emote-btn" type="button" aria-label="Zit of sta">
+                  <img src="/assets/ui/app/emote-zit-sta.svg" alt="Zit / sta" />
+                </button>
+                <button id="phone-emote-paw" class="phone-emote-btn" type="button" aria-label="Pootje geven">
+                  <img src="/assets/ui/app/emote-pootje.svg" alt="Pootje" />
+                </button>
+              </div>
+            </div>
+            <p id="phone-fullscreen-error" class="phone-fullscreen-error" role="status" hidden>Full screen is unavailable right now.</p>
+            <div class="phone-heat" role="group" aria-label="Heat sensor">
+              <div class="phone-heat-row">
+                <strong>Heat sensor</strong>
+                <span id="phone-heat-source">No data</span>
+              </div>
+              <div id="phone-heat-readings" hidden>
+                <div id="phone-fire-meter" class="meter-track" role="meter"
+                     aria-label="Fire level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div id="phone-fire-fill" class="meter-fill"></div>
+                </div>
+                <div class="phone-heat-row">
+                  <span id="phone-fire-label">Fire level</span>
+                  <strong id="phone-fire-level"></strong>
+                </div>
+                <div class="phone-heat-row">
+                  <span id="phone-object-temp"></span>
+                  <span id="phone-ambient-temp"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="phone-bar phone-toolbar">
+            <div id="phone-joystick" class="phone-joystick is-disabled" role="application" aria-label="Drag joystick to drive"></div>
+            <button id="phone-stop-btn" class="btn phone-stop" type="button">■ Stop</button>
+            <div class="phone-right-cluster">
+              <div class="phone-spray-wrap">
+                <button id="phone-spray-btn" class="phone-spray-btn" type="button" aria-label="Spuiten"></button>
+                <div id="phone-water-arc" class="phone-water-arc" aria-label="Waterniveau"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="vr-bar">
+        <div>
+          <strong>Meta Quest 2 / WebXR 3D Video View</strong>
+          <div id="xr-hint" style="font-size: 0.82rem; color: var(--muted);">
+            Streams live camera frames onto a 3D HUD screen in VR (requires HTTPS on Quest 2).
+          </div>
+        </div>
+        <div class="mode-actions">
+          <label style="font-size: 0.85rem; display: flex; align-items: center; gap: 5px; cursor: pointer;">
+            <input type="checkbox" id="hud-lock-toggle" /> Head-locked HUD
+          </label>
+          <button id="enter-vr-btn" class="btn btn-vr">Enter VR</button>
+          <button id="enter-phone-btn" class="btn" type="button">Control on phone</button>
+        </div>
+      </div>
+
+      <!-- Three.js WebGL / WebXR canvas preview -->
+      <div id="vr-canvas-container"></div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <h2>🔥 Fire Detection Meter (MLX90614)</h2>
+        <div class="meter-track">
+          <div id="fire-meter-fill" class="meter-fill"></div>
+        </div>
+        <div class="stat-row">
+          <span>Fire Level:</span>
+          <strong id="fire-level-val">0 / 100</strong>
+        </div>
+        <div class="stat-row">
+          <span>Object Temp:</span>
+          <strong id="temp-obj-val">-- °C</strong>
+        </div>
+        <div class="stat-row">
+          <span>Ambient Temp:</span>
+          <strong id="temp-amb-val">-- °C</strong>
+        </div>
+        <div class="stat-row">
+          <span>State:</span>
+          <strong id="fire-state-val">Searching...</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🕹️ Manual Drive (`drive` message)</h2>
+        <div class="dpad">
+          <div></div>
+          <button data-x="0" data-y="1">▲ Fwd</button>
+          <div></div>
+          <button data-x="-1" data-y="0">◀ Left</button>
+          <button data-x="0" data-y="0">■ Stop</button>
+          <button data-x="1" data-y="0">Right ▶</button>
+          <div></div>
+          <button data-x="0" data-y="-1">▼ Back</button>
+          <div></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;">
+          <button class="btn" id="btn-sit" style="background: #374151; font-size: 0.85rem; padding: 8px;">🪑 Sit / Stand</button>
+          <button class="btn" id="btn-spray" style="background: #0284c7; font-size: 0.85rem; padding: 8px;">💦 Hold to Spray</button>
+          <button class="btn" id="btn-hi" style="background: #374151; font-size: 0.85rem; padding: 8px;">👋 Wave (khi)</button>
+          <button class="btn" id="btn-balance" style="background: #374151; font-size: 0.85rem; padding: 8px;">🟢 Balance</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🎮 VR Controller Inputs (Quest 2)</h2>
+        <canvas id="input-canvas" style="width: 100%; height: auto; border-radius: 8px;"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>🚒 Extinguish &amp; Safety</h2>
+        <button id="btn-extinguish" class="btn btn-extinguish">💦 Start Extinguish</button>
+        <button id="btn-stop" class="btn btn-stop">🛑 EMERGENCY STOP</button>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { initPhoneSvgUi, initVrSvgAssets } from '/static/ui-assets.js';
+
+    // --- DOM Elements ---
+    const wsDot = document.getElementById('ws-dot');
+    const wsStatus = document.getElementById('ws-status');
+    const camDot = document.getElementById('cam-dot');
+    const camStatus = document.getElementById('cam-status');
+    const sensorDot = document.getElementById('sensor-dot');
+    const sensorStatus = document.getElementById('sensor-status');
+    const fpsVal = document.getElementById('fps-val');
+    const batVal = document.getElementById('bat-val');
+    const waterVal = document.getElementById('water-val');
+    const fireMeterFill = document.getElementById('fire-meter-fill');
+    const fireLevelVal = document.getElementById('fire-level-val');
+    const tempObjVal = document.getElementById('temp-obj-val');
+    const tempAmbVal = document.getElementById('temp-amb-val');
+    const fireStateVal = document.getElementById('fire-state-val');
+    const mjpegView = document.getElementById('mjpeg-view');
+    const enterVrBtn = document.getElementById('enter-vr-btn');
+    const xrHint = document.getElementById('xr-hint');
+    const hudLockToggle = document.getElementById('hud-lock-toggle');
+    const enterPhoneBtn = document.getElementById('enter-phone-btn');
+    const exitPhoneBtn = document.getElementById('exit-phone-btn');
+    const phoneView = mjpegView.closest('.video-wrapper');
+    const phoneFullscreenBtn = document.getElementById('phone-fullscreen-btn');
+    const phoneFullscreenError = document.getElementById('phone-fullscreen-error');
+    const phoneStopBtn = document.getElementById('phone-stop-btn');
+    const phoneStatus = document.getElementById('phone-status');
+    const phoneStatusDot = document.getElementById('phone-status-dot');
+    const phoneVideoStatus = document.getElementById('phone-video-status');
+    const phoneArrows = document.querySelectorAll('#phone-pad button');
+    const phoneHeatSource = document.getElementById('phone-heat-source');
+    const phoneHeatReadings = document.getElementById('phone-heat-readings');
+    const phoneFireMeter = document.getElementById('phone-fire-meter');
+    const phoneFireFill = document.getElementById('phone-fire-fill');
+    const phoneFireLabel = document.getElementById('phone-fire-label');
+    const phoneFireLevel = document.getElementById('phone-fire-level');
+    const phoneObjectTemp = document.getElementById('phone-object-temp');
+    const phoneAmbientTemp = document.getElementById('phone-ambient-temp');
+    const dashboardControls = document.querySelectorAll('body > header, .vr-bar, .sidebar');
+    let phoneMode = false;
+
+    // Telemetry shared by the dashboard and VR.
+    let latestFireLevel = 0;
+    let latestObjTemp = 22.5;
+    let latestWaterPercent = 100;
+    let phoneRobotReady = false;
+    let receiveVrFrame = null;
+    let phoneSvgUi = null;
+    let vrSvgAssets = null;
+
+    // Current robot gait state
+    let currentGaitCode = 'kbalance';
+    let currentGaitName = 'Balance (Stop)';
+    let currentTurbo = false;
+
+    function initVr(THREE) {
+      // --- Three.js + WebXR Setup for VR Streaming ---
+      const container = document.getElementById('vr-canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0e14);
+
+      const camera = new THREE.PerspectiveCamera(70, container.clientWidth / container.clientHeight, 0.1, 50);
+      camera.position.set(0, 1.6, 0);
+      scene.add(camera);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      // Subtle floor grid in VR so the user has spatial reference
+      const grid = new THREE.GridHelper(10, 20, 0x3b82f6, 0x1e293b);
+      scene.add(grid);
+
+      // Offscreen 2D canvas that receives the live camera stream + HUD bar for the VR screen texture
+      const texCanvas = document.createElement('canvas');
+      texCanvas.width = 640;
+      texCanvas.height = 480;
+      const texCtx = texCanvas.getContext('2d');
+
+      texCtx.fillStyle = '#181820';
+      texCtx.fillRect(0, 0, 640, 480);
+      texCtx.fillStyle = '#ffffff';
+      texCtx.font = '24px sans-serif';
+      texCtx.fillText('Connecting to Marshall Camera Stream...', 95, 240);
+
+      const videoTexture = new THREE.CanvasTexture(texCanvas);
+      videoTexture.colorSpace = THREE.SRGBColorSpace;
+      videoTexture.minFilter = THREE.LinearFilter;
+      videoTexture.magFilter = THREE.LinearFilter;
+
+      // HUD group: video screen + controller input panel. Moves together (world-space or head-locked).
+      const hudGroup = new THREE.Group();
+      hudGroup.position.set(0, 1.6, -2.2);
+      scene.add(hudGroup);
+
+      // 4:3 cinema plane in front of the user (2.4m wide, 1.8m tall, 2.2m away)
+      const screenGeo = new THREE.PlaneGeometry(2.4, 1.8);
+      const screenMat = new THREE.MeshBasicMaterial({ map: videoTexture, side: THREE.DoubleSide });
+      const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+      hudGroup.add(screenMesh);
+
+      // --- Compact VR controller badge bar (matches VR mockup bottom pill) ---
+      const inputCanvas = document.getElementById('input-canvas');
+      inputCanvas.width = 1024;
+      inputCanvas.height = 76;
+      const inputCtx = inputCanvas.getContext('2d');
+      const inputTexture = new THREE.CanvasTexture(inputCanvas);
+      inputTexture.colorSpace = THREE.SRGBColorSpace;
+      inputTexture.minFilter = THREE.LinearFilter;
+
+      const inputPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 2.2 * (76 / 1024)),
+        new THREE.MeshBasicMaterial({ map: inputTexture, side: THREE.DoubleSide, transparent: true })
+      );
+      inputPanel.position.set(0, -1.06, 0.2);
+      inputPanel.rotation.x = -0.18; // slight tilt toward the user's eyes
+      hudGroup.add(inputPanel);
+
+      // Toggle between world-space HUD and head-locked HUD
+      hudLockToggle.addEventListener('change', () => {
+        if (hudLockToggle.checked) {
+          scene.remove(hudGroup);
+          camera.add(hudGroup);
+          hudGroup.position.set(0, 0, -2.2);
+        } else {
+          camera.remove(hudGroup);
+          scene.add(hudGroup);
+          hudGroup.position.set(0, 1.6, -2.2);
+        }
+      });
+
+      // xr-standard gamepad mapping used by Quest 2 Touch controllers:
+      //   buttons[0] trigger, [1] grip (squeeze), [3] thumbstick click, [4] A (right) / X (left), [5] B (right) / Y (left)
+      //   axes[2], axes[3] = thumbstick x, y (up is negative y)
+      const emptyBtn = { pressed: false, touched: false, value: 0 };
+      function readController(source) {
+        const gp = source.gamepad;
+        if (!gp) return null;
+        const btn = (i) => gp.buttons[i] || emptyBtn;
+        return {
+          trigger: btn(0),
+          grip: btn(1),
+          stick: {
+            x: gp.axes[2] || 0,
+            y: gp.axes[3] || 0,
+            pressed: btn(3).pressed,
+            touched: btn(3).touched,
+          },
+          lower: btn(4), // A or X
+          upper: btn(5), // B or Y
+        };
+      }
+
+      function readControllers() {
+        const result = { left: null, right: null };
+        const session = renderer.xr.getSession();
+        if (!session) return result;
+        for (const source of session.inputSources) {
+          if (source.handedness === 'left' || source.handedness === 'right') {
+            result[source.handedness] = readController(source);
+          }
+        }
+        return result;
+      }
+
+      function drawInputPanel(controllers) {
+        const ctx = inputCtx;
+        ctx.clearRect(0, 0, 1024, 76);
+
+        // Dark rounded pill bar with the 5 VR SVG badges (idle + active -gebruik.svg states)
+        const stickActive = Boolean(
+          (controllers.left && Math.hypot(controllers.left.stick.x, controllers.left.stick.y) > 0.16) ||
+          (controllers.right && Math.hypot(controllers.right.stick.x, controllers.right.stick.y) > 0.16)
+        );
+        const ltActive = Boolean(controllers.left?.trigger?.pressed || (controllers.left?.trigger?.value ?? 0) > 0.25);
+        const rtActive = Boolean(controllers.right?.trigger?.pressed || (controllers.right?.trigger?.value ?? 0) > 0.25);
+        const aActive = Boolean(controllers.right?.lower?.pressed);
+        const bActive = Boolean(controllers.right?.upper?.pressed);
+
+        const badgeStrip = [
+          { img: stickActive ? vrSvgAssets?.badges?.joystickLActive : vrSvgAssets?.badges?.joystickL, title: 'Lopen & sturen', sub: '' },
+          { img: ltActive ? vrSvgAssets?.badges?.ltActive : vrSvgAssets?.badges?.lt, title: 'Vergrendel op vlam', sub: 'ingedrukt houden' },
+          { img: rtActive ? vrSvgAssets?.badges?.rtActive : vrSvgAssets?.badges?.rt, title: 'Spuiten', sub: 'ingedrukt houden' },
+          { img: aActive ? vrSvgAssets?.badges?.aActive : vrSvgAssets?.badges?.a, title: 'Zit / sta', sub: '' },
+          { img: bActive ? vrSvgAssets?.badges?.bActive : vrSvgAssets?.badges?.b, title: 'Pootje', sub: '' },
+        ];
+
+        ctx.fillStyle = 'rgba(18, 17, 15, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 1008, 60, 30);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const slotW = 984 / badgeStrip.length;
+        badgeStrip.forEach((b, idx) => {
+          const sx = 22 + idx * slotW;
+          if (idx > 0) {
+            ctx.beginPath();
+            ctx.moveTo(sx - 8, 20);
+            ctx.lineTo(sx - 8, 56);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          if (b.img && b.img.complete && b.img.naturalWidth > 0) {
+            ctx.drawImage(b.img, sx, 14, 48, 48);
+          }
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.fillText(b.title, sx + 54, b.sub ? 35 : 43);
+          if (b.sub) {
+            ctx.fillStyle = '#a8a29e';
+            ctx.font = '12px sans-serif';
+            ctx.fillText(b.sub, sx + 54, 52);
+          }
+        });
+
+        inputTexture.needsUpdate = true;
+      }
+
+      drawInputPanel({ left: null, right: null });
+
+      // VR controller driving and button edge detection state
+      let lastDriveSendTime = 0;
+      let lastSentX = 0;
+      let lastSentY = 0;
+      let lastSentTurbo = false;
+      const prevButtons = {
+        rightA: false,
+        rightB: false,
+        leftX: false,
+        leftY: false,
+      };
+      let vrArmed = false;
+      let vrSpraying = false;
+
+      function handleVrDriving(controllers) {
+        if (!currentXrSession) return;
+        const now = performance.now();
+        const left = controllers.left;
+        const right = controllers.right;
+
+        // Pick active thumbstick (right controller preferred, fallback to left)
+        let stick = null;
+        if (right && (Math.abs(right.stick.x) > 0.08 || Math.abs(right.stick.y) > 0.08)) {
+          stick = right.stick;
+        } else if (left && (Math.abs(left.stick.x) > 0.08 || Math.abs(left.stick.y) > 0.08)) {
+          stick = left.stick;
+        }
+
+        // Turbo / Trot mode: engaged when squeezing grip on either controller
+        const turbo = (left && (left.grip.pressed || left.grip.value > 0.4)) ||
+                      (right && (right.grip.pressed || right.grip.value > 0.4));
+
+        let x = 0;
+        let y = 0;
+        if (stick) {
+          x = stick.x;
+          y = -stick.y; // Invert WebXR stick Y so forward is positive
+        }
+
+        // Deadzone filter
+        if (Math.hypot(x, y) < 0.16) {
+          x = 0;
+          y = 0;
+        }
+
+        const isStopped = (x === 0 && y === 0);
+        const wasMoving = (lastSentX !== 0 || lastSentY !== 0);
+
+        // Send drive updates at 10 Hz (every 100ms) or immediately on state changes
+        if (isStopped && wasMoving) {
+          sendJson({ type: 'drive', x: 0, y: 0, turbo: false });
+          lastSentX = 0;
+          lastSentY = 0;
+          lastSentTurbo = false;
+          lastDriveSendTime = now;
+        } else if (!isStopped && (now - lastDriveSendTime >= 100 || Math.abs(x - lastSentX) > 0.18 || Math.abs(y - lastSentY) > 0.18 || turbo !== lastSentTurbo)) {
+          sendJson({ type: 'drive', x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), turbo });
+          lastSentX = x;
+          lastSentY = y;
+          lastSentTurbo = turbo;
+          lastDriveSendTime = now;
+        }
+
+        // Hold LT to arm/lock, hold RT (while LT is held) to spray water (no pee pose)
+        vrArmed = Boolean(left && (left.trigger.pressed || left.trigger.value > 0.35));
+        const rtHeld = Boolean(right && (right.trigger.pressed || right.trigger.value > 0.35));
+        const shouldSpray = vrArmed && rtHeld;
+        if (shouldSpray !== vrSpraying) {
+          vrSpraying = shouldSpray;
+          sendJson({ type: 'spray', active: vrSpraying });
+        }
+
+        // Button press edge detection (triggers on down)
+        if (right) {
+          if (right.lower.pressed && !prevButtons.rightA) {
+            sendJson({ type: 'action', command: 'toggle_sit' });
+          }
+          prevButtons.rightA = right.lower.pressed;
+
+          if (right.upper.pressed && !prevButtons.rightB) {
+            sendJson({ type: 'action', command: 'khi' });
+          }
+          prevButtons.rightB = right.upper.pressed;
+        }
+
+        if (left) {
+          if (left.lower.pressed && !prevButtons.leftX) {
+            sendJson({ type: 'action', command: 'khi' });
+          }
+          prevButtons.leftX = left.lower.pressed;
+
+          if (left.upper.pressed && !prevButtons.leftY) {
+            sendJson({ type: 'stop' });
+          }
+          prevButtons.leftY = left.upper.pressed;
+        }
+      }
+
+      function drawHudOverlayOnTexture() {
+        // Top-center gait status pill (white rounded pill with green dot)
+        const pillText = currentTurbo ? `${currentGaitName} · turbo` : currentGaitName;
+        texCtx.font = 'bold 13px sans-serif';
+        const pillW = Math.max(150, texCtx.measureText(pillText).width + 44);
+        const pillX = (640 - pillW) / 2;
+        texCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        texCtx.beginPath();
+        texCtx.roundRect(pillX, 14, pillW, 28, 14);
+        texCtx.fill();
+        texCtx.fillStyle = '#22c55e';
+        texCtx.beginPath();
+        texCtx.arc(pillX + 16, 28, 5, 0, Math.PI * 2);
+        texCtx.fill();
+        texCtx.fillStyle = '#111827';
+        texCtx.textAlign = 'left';
+        texCtx.fillText(pillText, pillX + 28, 32.5);
+
+        // Center aiming reticle (vizier-open / vizier-vergrendelen-gebruik / vizier-vergrendeld)
+        const isLocked = vrArmed || latestFireLevel >= 45;
+        const isLocking = !isLocked && latestFireLevel >= 15;
+        const reticle = isLocked
+          ? vrSvgAssets?.vizierLocked
+          : isLocking
+            ? (vrSvgAssets?.vizierLocking || vrSvgAssets?.vizierOpen)
+            : vrSvgAssets?.vizierOpen;
+        if (reticle && reticle.complete && reticle.naturalWidth > 0) {
+          const size = 132;
+          texCtx.drawImage(reticle, (640 - size) / 2, 130, size, size);
+        }
+
+        // Aiming prompt below reticle
+        texCtx.textAlign = 'center';
+        texCtx.font = 'bold 13px sans-serif';
+        texCtx.fillStyle = vrSpraying ? '#7dd3fc' : isLocked ? '#fdba74' : '#f3f4f6';
+        const promptText = vrSpraying
+          ? 'Aan het spuiten!'
+          : vrArmed
+            ? 'Vergrendeld — houd RT in om te spuiten'
+            : 'Richt en houd LT in';
+        texCtx.fillText(promptText, 320, 284);
+
+        // Centered fire meter (vuur-meter.svg) below prompt
+        const meterW = 240;
+        const meterX = (640 - meterW) / 2;
+        const fireImg = vrSvgAssets?.getFireMeterImage(latestFireLevel);
+        if (fireImg && fireImg.complete && fireImg.naturalWidth > 0) {
+          texCtx.drawImage(fireImg, meterX, 296, meterW, 40);
+        }
+
+        // Status row between fire meter and water bone meter
+        const tempStr = latestObjTemp.toFixed(1).replace('.', ',');
+        texCtx.font = 'bold 12px sans-serif';
+        texCtx.textAlign = 'left';
+        texCtx.fillStyle = '#fb923c';
+        texCtx.fillText(`Vuur ${latestFireLevel}% · ${tempStr} °C`, meterX + 4, 354);
+        texCtx.textAlign = 'right';
+        texCtx.fillStyle = '#7dd3fc';
+        texCtx.fillText(`Water ${latestWaterPercent}%`, meterX + meterW - 4, 354);
+
+        // Centered water bone meter (water-bot-meter.svg) below status row
+        const waterImg = vrSvgAssets?.getWaterMeterImage(latestWaterPercent);
+        if (waterImg && waterImg.complete && waterImg.naturalWidth > 0) {
+          texCtx.drawImage(waterImg, meterX, 362, meterW, 48);
+        }
+        texCtx.textAlign = 'left';
+      }
+
+      receiveVrFrame = async (blob) => {
+        if (decodingBitmap) return;
+        decodingBitmap = true;
+        try {
+          const bmp = await createImageBitmap(blob);
+          texCtx.drawImage(bmp, 0, 0, texCanvas.width, texCanvas.height);
+          bmp.close();
+          drawHudOverlayOnTexture();
+          videoTexture.needsUpdate = true;
+        } catch (_) {
+          // Ignore corrupted frame
+        } finally {
+          decodingBitmap = false;
+        }
+      };
+
+      let decodingBitmap = false;
+      updateFrameSubscription();
+
+      // Fallback: also copy from the 2D <img> element if not using binary WS frames
+      renderer.setAnimationLoop(() => {
+        if (phoneMode) return;
+        if (!decodingBitmap && mjpegView.complete && mjpegView.naturalWidth > 0) {
+          try {
+            texCtx.drawImage(mjpegView, 0, 0, texCanvas.width, texCanvas.height);
+            drawHudOverlayOnTexture();
+            videoTexture.needsUpdate = true;
+          } catch (_) {}
+        }
+        const currentControllers = readControllers();
+        handleVrDriving(currentControllers);
+        drawInputPanel(currentControllers);
+        renderer.render(scene, camera);
+      });
+
+      window.addEventListener('resize', () => {
+        if (phoneMode) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      // --- WebXR Session Handling for Meta Quest 2 ---
+      let currentXrSession = null;
+      if ('xr' in navigator) {
+        navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
+          if (supported) {
+            xrHint.textContent = 'WebXR immersive-vr ready! Click "Enter VR" on your Meta Quest 2.';
+          } else {
+            xrHint.textContent = 'WebXR detected, but immersive-vr headset not active on this device (3D preview shown below).';
+          }
+        }).catch(() => {
+          xrHint.textContent = 'Note: WebXR requires HTTPS when accessed over LAN on Meta Quest 2.';
+        });
+      } else {
+        xrHint.textContent = 'WebXR unavailable in this browser (use HTTPS on Meta Quest Browser for VR). 3D preview active below.';
+      }
+
+      enterVrBtn.addEventListener('click', async () => {
+        if (!('xr' in navigator)) {
+          alert('WebXR is not available. Make sure you open https://<laptop-ip>:8443 on the Meta Quest 2 browser.');
+          return;
+        }
+        try {
+          if (currentXrSession === null) {
+            const session = await navigator.xr.requestSession('immersive-vr', {
+              optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+            });
+            renderer.xr.setReferenceSpaceType('local-floor');
+            await renderer.xr.setSession(session);
+            currentXrSession = session;
+            enterVrBtn.textContent = 'Exit VR';
+            session.addEventListener('end', () => {
+              currentXrSession = null;
+              enterVrBtn.textContent = 'Enter VR';
+            });
+          } else {
+            await currentXrSession.end();
+          }
+        } catch (err) {
+          alert('Could not start WebXR session: ' + err.message);
+        }
+      });
+
+    }
+
+    // --- WebSocket Connection (`/ws` per docs/interfaces.md) ---
+    let ws = null;
+    function updateFrameSubscription() {
+      if (receiveVrFrame) sendJson({ type: 'subscribe_frames', enabled: !phoneMode });
+    }
+
+    function updatePhoneStatus(message) {
+      const connected = message?.connected;
+      const ready = Boolean(connected?.robot ?? connected?.biboard);
+      phoneRobotReady = ready;
+      const target = message?.control_target === 'studio' ? 'Simulation' : 'Marshall';
+      const robotStatus = connected
+        ? (ready ? `Verbonden met ${target}` : `${target} offline`)
+        : 'Verbinden…';
+      const videoStatus = connected ? (connected.camera ? 'Video live' : 'Video offline') : '';
+      if (phoneStatus.textContent !== robotStatus) phoneStatus.textContent = robotStatus;
+      phoneStatusDot?.classList.toggle('online', ready);
+      if (phoneVideoStatus.textContent !== videoStatus) phoneVideoStatus.textContent = videoStatus;
+      if (!ready && dpadPress?.button.closest('#phone-pad')) releaseDpad();
+      phoneArrows.forEach((button) => { button.disabled = !ready; });
+      phoneSvgUi?.setEnabled(ready);
+    }
+
+    function updatePhoneHeat(reading) {
+      const source = reading?.source;
+      phoneHeatSource.textContent = source === 'sensor' ? 'Live'
+        : source === 'sim' ? 'Simulated' : 'No data';
+      phoneHeatReadings.hidden = source !== 'sensor' && source !== 'sim';
+      if (phoneHeatReadings.hidden) return;
+
+      const { level, temperature, ambient, detected } = reading;
+      phoneFireMeter.setAttribute('aria-valuenow', level);
+      phoneFireFill.style.width = `${level}%`;
+      phoneFireLabel.textContent = detected ? 'Fire detected' : 'Fire level';
+      phoneFireLevel.textContent = `${level}%`;
+      phoneObjectTemp.textContent = `Object ${temperature.toFixed(1)} °C`;
+      phoneAmbientTemp.textContent = `Air ${ambient.toFixed(1)} °C`;
+    }
+
+    function connectWs() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.binaryType = 'blob';
+
+      ws.onopen = () => {
+        wsDot.classList.add('online');
+        wsStatus.textContent = 'Connected';
+        updateFrameSubscription();
+      };
+
+      ws.onmessage = (event) => {
+        if (event.data instanceof Blob) {
+          if (!phoneMode) receiveVrFrame?.(event.data);
+          return;
+        }
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'robot_gait') {
+            currentGaitCode = msg.gait || 'kbalance';
+            currentGaitName = msg.name || 'Balance';
+            currentTurbo = Boolean(msg.turbo);
+            const badge = document.getElementById('header-gait-val');
+            if (badge) badge.textContent = `${currentGaitName} [${currentGaitCode}]`;
+          } else if (msg.type === 'status') {
+            updatePhoneStatus(msg);
+            if (msg.gait) {
+              currentGaitCode = msg.gait;
+              currentGaitName = msg.gait_name || msg.gait;
+              const badge = document.getElementById('header-gait-val');
+              if (badge) badge.textContent = `${currentGaitName} [${currentGaitCode}]`;
+            }
+            batVal.textContent = `${Number(msg.battery).toFixed(2)} V`;
+            latestWaterPercent = Number(msg.water ?? 100);
+            waterVal.textContent = `${latestWaterPercent}%`;
+            phoneSvgUi?.setWater(latestWaterPercent);
+            if (msg.fps !== undefined) {
+              fpsVal.textContent = Number(msg.fps).toFixed(1);
+            }
+            const camOk = msg.connected && msg.connected.camera;
+            camDot.classList.toggle('online', Boolean(camOk));
+            camStatus.textContent = camOk ? 'Streaming' : 'Offline';
+          } else if (msg.type === 'fire') {
+            updatePhoneHeat(msg);
+            const src = msg.source || 'none';
+            sensorDot.classList.toggle('online', src === 'sensor');
+            sensorStatus.textContent = src === 'sensor' ? 'LIVE (MLX90614)' : src === 'sim' ? 'Simulated' : 'No data';
+            latestFireLevel = msg.level;
+            latestObjTemp = msg.temperature;
+            phoneSvgUi?.setFireLevel(msg.level);
+            fireMeterFill.style.width = `${msg.level}%`;
+            fireLevelVal.textContent = `${msg.level} / 100`;
+            tempObjVal.textContent = `${Number(msg.temperature).toFixed(1)} °C`;
+            tempAmbVal.textContent = `${Number(msg.ambient).toFixed(1)} °C`;
+            if (msg.detected) {
+              fireStateVal.textContent = '🔥 FIRE DETECTED!';
+              fireStateVal.style.color = '#ef4444';
+            } else {
+              fireStateVal.textContent = 'Scanning (Warm/Cold)';
+              fireStateVal.style.color = '#f3f4f6';
+            }
+          } else if (msg.type === 'extinguish_state') {
+            fireStateVal.textContent = `Extinguishing: ${msg.state}`;
+          } else if (msg.type === 'fire_out') {
+            fireStateVal.textContent = '🐾 Woof! Fire is OUT!';
+            fireStateVal.style.color = '#22c55e';
+          }
+        } catch (err) {
+          console.error('Invalid WS message', err);
+        }
+      };
+
+      ws.onclose = () => {
+        releaseDpad();
+        updatePhoneStatus(null);
+        updatePhoneHeat(null);
+        wsDot.classList.remove('online');
+        wsStatus.textContent = 'Reconnecting...';
+        setTimeout(connectWs, 1500);
+      };
+    }
+
+    function sendJson(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(payload));
+      }
+    }
+
+    // Refresh the drive command only while a pointer is held.
+    let dpadPress = null;
+    function releaseDpad() {
+      if (!dpadPress) return;
+      const { button, pointerId, timer } = dpadPress;
+      dpadPress = null;
+      clearInterval(timer);
+      if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+      sendJson({ type: 'drive', x: 0, y: 0 });
+    }
+
+    document.querySelectorAll('.dpad button').forEach((btn) => {
+      const x = parseFloat(btn.dataset.x);
+      const y = parseFloat(btn.dataset.y);
+      btn.addEventListener('pointerdown', (event) => {
+        if (dpadPress || btn.disabled || event.button !== 0 || ws?.readyState !== WebSocket.OPEN) return;
+        btn.setPointerCapture(event.pointerId);
+        const drive = () => sendJson({ type: 'drive', x, y });
+        drive();
+        dpadPress = { button: btn, pointerId: event.pointerId, timer: setInterval(drive, 100) };
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        btn.addEventListener(type, (event) => {
+          if (dpadPress?.button === btn && dpadPress.pointerId === event.pointerId) releaseDpad();
+        });
+      }
+      btn.addEventListener('pointermove', (event) => {
+        if (dpadPress?.button !== btn || dpadPress.pointerId !== event.pointerId) return;
+        const bounds = btn.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX >= bounds.right ||
+            event.clientY < bounds.top || event.clientY >= bounds.bottom) releaseDpad();
+      });
+    });
+    window.addEventListener('blur', releaseDpad);
+    window.addEventListener('pagehide', releaseDpad);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) releaseDpad();
+    });
+
+    function setPhoneMode(enabled) {
+      releaseDpad();
+      phoneSvgUi?.releaseJoystick();
+      phoneMode = enabled;
+      phoneFullscreenError.hidden = true;
+      document.body.classList.toggle('phone-mode', enabled);
+      dashboardControls.forEach((element) => { element.inert = enabled; });
+      updateFrameSubscription();
+      (enabled ? exitPhoneBtn : enterPhoneBtn).focus();
+    }
+
+    function stopRobot() {
+      releaseDpad();
+      phoneSvgUi?.releaseJoystick();
+      sendJson({ type: 'stop' });
+    }
+
+    enterPhoneBtn.addEventListener('click', async () => {
+      setPhoneMode(true);
+      try {
+        if (document.fullscreenEnabled && phoneView.requestFullscreen && !document.fullscreenElement) {
+          await phoneView.requestFullscreen();
+        }
+      } catch {
+        // Fullscreen is optional (e.g., iPhone Safari does not support element fullscreen).
+      }
+      try {
+        if (screen.orientation?.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch {
+        // Orientation lock is not supported on all mobile browsers (e.g., iOS Safari).
+      }
+    });
+    exitPhoneBtn.addEventListener('click', async () => {
+      releaseDpad();
+      try {
+        screen.orientation?.unlock?.();
+      } catch {}
+      if (document.fullscreenElement === phoneView) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          phoneFullscreenError.hidden = false;
+          return;
+        }
+      }
+      setPhoneMode(false);
+    });
+
+    phoneFullscreenBtn.hidden = !(document.fullscreenEnabled && phoneView.requestFullscreen);
+    phoneFullscreenBtn.addEventListener('click', async () => {
+      releaseDpad();
+      phoneFullscreenError.hidden = true;
+      try {
+        if (document.fullscreenElement === phoneView) {
+          await document.exitFullscreen();
+        } else {
+          await phoneView.requestFullscreen();
+          if (!phoneMode && document.fullscreenElement === phoneView) await document.exitFullscreen();
+        }
+      } catch {
+        phoneFullscreenError.hidden = false;
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (phoneMode) releaseDpad();
+      phoneFullscreenBtn.textContent = document.fullscreenElement === phoneView ? 'Exit full screen' : 'Full screen';
+    });
+    document.addEventListener('keydown', (event) => {
+      if (phoneMode && event.key === 'Escape' && !document.fullscreenElement) setPhoneMode(false);
+    });
+    // A second finger can press Stop while an arrow is held.
+    phoneStopBtn.addEventListener('pointerdown', (event) => {
+      if (event.button === 0) stopRobot();
+    });
+    phoneStopBtn.addEventListener('click', (event) => {
+      if (event.detail === 0) stopRobot();
+    });
+
+    document.getElementById('btn-extinguish').addEventListener('click', () => {
+      sendJson({ type: 'extinguish' });
+    });
+
+    document.getElementById('btn-stop').addEventListener('click', stopRobot);
+
+    document.getElementById('btn-sit').addEventListener('click', () => {
+      sendJson({ type: 'action', command: 'toggle_sit' });
+    });
+
+    const btnSpray = document.getElementById('btn-spray');
+    let desktopSpraying = false;
+    function stopDesktopSpray() {
+      if (!desktopSpraying) return;
+      desktopSpraying = false;
+      sendJson({ type: 'spray', active: false });
+    }
+    btnSpray.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || desktopSpraying) return;
+      desktopSpraying = true;
+      sendJson({ type: 'spray', active: true });
+    });
+    btnSpray.addEventListener('pointerup', stopDesktopSpray);
+    btnSpray.addEventListener('pointercancel', stopDesktopSpray);
+    btnSpray.addEventListener('pointerleave', stopDesktopSpray);
+
+    document.getElementById('btn-hi').addEventListener('click', () => {
+      sendJson({ type: 'action', command: 'khi' });
+    });
+
+    document.getElementById('btn-balance').addEventListener('click', () => {
+      sendJson({ type: 'action', command: 'kbalance' });
+    });
+
+    function bindActiveSvgButton(btnId, idleSrc, activeSrc, onTrigger) {
+      const btn = document.getElementById(btnId);
+      const img = btn?.querySelector('img');
+      if (!btn || !img) return;
+      const setActive = (active) => { img.src = active ? activeSrc : idleSrc; };
+      btn.addEventListener('pointerdown', () => setActive(true));
+      for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) {
+        btn.addEventListener(evt, () => setActive(false));
+      }
+      btn.addEventListener('click', () => onTrigger());
+    }
+
+    bindActiveSvgButton(
+      'phone-emote-sit',
+      '/assets/ui/app/emote-zit-sta.svg',
+      '/assets/ui/app/emote-zit-sta-gebruik.svg',
+      () => sendJson({ type: 'action', command: 'toggle_sit' })
+    );
+
+    bindActiveSvgButton(
+      'phone-emote-paw',
+      '/assets/ui/app/emote-pootje.svg',
+      '/assets/ui/app/emote-pootje-gebruik.svg',
+      () => sendJson({ type: 'action', command: 'khi' })
+    );
+
+    initPhoneSvgUi({
+      joystickEl: document.getElementById('phone-joystick'),
+      waterArcEl: document.getElementById('phone-water-arc'),
+      sprayBtnEl: document.getElementById('phone-spray-btn'),
+      onDrive: (x, y) => sendJson({ type: 'drive', x, y }),
+      onRelease: () => sendJson({ type: 'drive', x: 0, y: 0 }),
+      onSprayStart: () => sendJson({ type: 'spray', active: true }),
+      onSprayStop: () => sendJson({ type: 'spray', active: false }),
+      isReady: () => phoneRobotReady && ws?.readyState === WebSocket.OPEN,
+    }).then((ui) => {
+      phoneSvgUi = ui;
+      phoneSvgUi.setEnabled(phoneRobotReady);
+      phoneSvgUi.setWater(latestWaterPercent);
+      phoneSvgUi.setFireLevel(latestFireLevel);
+    });
+
+    initVrSvgAssets().then((assets) => {
+      vrSvgAssets = assets;
+    });
+
+    document.querySelector('.phone-controls')?.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+    });
+
+    connectWs();
+
+    import('https://unpkg.com/three@0.168.0/build/three.module.js').then(initVr).catch(() => {
+      enterVrBtn.disabled = true;
+      xrHint.textContent = 'VR preview is unavailable on this device or network.';
+    });
+  </script>
+</body>
+</html>

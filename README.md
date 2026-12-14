@@ -6,6 +6,13 @@ Een uitbreiding voor [Bittle](https://www.petoi.com/pages/bittle-open-source-bio
 
 Wat we bouwen, de architectuur en de afspraken staan in [AGENTS.md](AGENTS.md). Meer details in [`docs/`](docs/): [interfaces](docs/interfaces.md), [beslissingen](docs/beslissingen.md) en [componenten](docs/componenten.md).
 
+## Huidige status
+
+Er draait een werkend prototype op de FastAPI-server in [`software/`](software/README.md):
+
+- **Video & VR/gsm-portaal:** livebeeld van de XIAO ESP32-S3 Sense, de Bittle Studio-viewport (**Perspective** en **Dog POV**) of de camerasimulator, met gsm- en WebXR-besturing en de Marshall SVG UI-assets uit [`ui-ux/marshall-ui-svg/`](ui-ux/marshall-ui-svg/README.md).
+- **Robot & sensoren:** besturing via Bittle Studio (simulatie of fysieke Bluetooth/USB serial) of BiBoard WiFi WebSocket, DFRobot MLX90614-warmtesensor op het BiBoard (Bluetooth/Serial & WiFi) en MOSFET-pompbesturing op GPIO 25 met 5 s veiligheidstimeout.
+
 ## Teams
 
 Het project is verdeeld over drie teams. Elk team beheert één map.

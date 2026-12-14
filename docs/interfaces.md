@@ -2,23 +2,33 @@
 
 De afspraken over hoe de onderdelen met elkaar praten. Het UI-team en het Software-team schrijven hun code apart (vaak met AI), dus dit bestand is de enige bron van waarheid. Wijzig eerst dit bestand, en pas daarna de code aan beide kanten.
 
-Status: **voorstel**, nog niet getest op hardware.
+Status: **werkend prototype** (getest met Meta Quest, gsm, BiBoard V1, XIAO ESP32-S3 Sense, MLX90614 via WiFi of Bluetooth/Studio, MOSFET-pomp op GPIO 25 en Marshall SVG UI).
 
 ## Overzicht
 
 | Verbinding | Protocol | Adres |
 |---|---|---|
-| Browser naar server | HTTPS (webapp) + WSS (berichten) | `https://<laptop-ip>/` en `wss://<laptop-ip>/ws` |
-| Browser naar camerabeeld | MJPEG via de server | `https://<laptop-ip>/stream` |
-| Server naar BiBoard | WebSocket (OpenCat-firmware) | `ws://<BIBOARD_IP>:81` |
-| Server naar XIAO | HTTP (MJPEG-stream + warmtedata) | `http://<CAMERA_IP>/...` (nog vast te leggen) |
+| Browser/VR naar server | HTTPS (webapp) + WSS (berichten) | `https://<laptop-ip>:8443/` en `wss://<laptop-ip>:8443/ws` |
+| Browser naar camerabeeld | MJPEG via de server | `https://<laptop-ip>:8443/stream` |
+| Server naar BiBoard | WebSocket (OpenCat-firmware) | `ws://<BIBOARD_IP>:81` (of seriële fallback `/dev/ttyACM0`) |
+| Server naar Bittle Studio (optioneel) | Lokale HTTP-API (OpenCat-commando's) | `http://127.0.0.1:8765/api/skill` |
+| Server naar de seriële verbinding van Bittle Studio (optioneel) | Lokale WebSocket (OpenCat-commando's) | `ws://127.0.0.1:8000/ws/studio-serial` |
+| BiBoard naar server | HTTP POST (warmtetelemetrie) | `http://<laptop-ip>:8000/api/sensor` (4 Hz) |
+| Server naar XIAO | HTTP (MJPEG) | `http://<CAMERA_IP>:81/stream` |
+| Camerasimulator naar server | WebSocket (JPEG en gesimuleerde warmtedata) | `ws://<laptop-ip>:8000/ws/camera` |
 
-De IP-adressen staan in `.env` (nooit committen):
+De IP-adressen kunnen worden ingesteld via omgevingsvariabelen of `.env` (nooit committen):
 
 ```
-BIBOARD_IP=192.168.x.x
-CAMERA_IP=192.168.x.x
+BIBOARD_IP='<biboard-ip>'
+BIBOARD_SERIAL_PORT=/dev/ttyACM0
+CAMERA_IP='<camera-ip>'
 ```
+*Opmerking:* Indien `BIBOARD_IP` niet vooraf is ingesteld, ontdekt de server het IP-adres van de hond automatisch via inkomende telemetrie op `POST /api/sensor`!
+
+De XIAO levert JPEG-frames als `multipart/x-mixed-replace` met `Content-Type: image/jpeg` en `Content-Length` per deel. De server opent één verbinding naar de camera en verdeelt de beelden onder de kijkers. De MLX90614 stuurt zijn eigen metingen via het BiBoard.
+
+`CAMERA_STREAM_URL` heeft voorrang op `CAMERA_IP`. Voor een simulator in pull-modus gebruik je `CAMERA_STREAM_URL='http://<sim-ip>:8081/stream'` en desgewenst `CAMERA_SENSOR_URL='http://<sim-ip>:8081/sensor'`. Bij een ingestelde camera start `run_prototype.sh` geen lokale simulator.
 
 ## Browser en server (WSS, JSON)
 
@@ -28,18 +38,22 @@ Elk bericht is één JSON-object met een veld `type`.
 
 | `type` | Velden | Betekenis |
 |---|---|---|
-| `drive` | `x`, `y`: getal van -1 tot 1 | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Stuur maximaal 10 keer per seconde. |
+| `drive` | `x`, `y`: getal van -1 tot 1; `turbo` (optioneel, bool) | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Herhaal de joystickstand tijdens het rijden maximaal 10 keer per seconde. Na 500 ms zonder nieuw rijbericht van de actieve bestuurder stuurt de server een stopcommando. Met `turbo: true` draaft de robot (`ktrF`, ...) in plaats van te stappen. |
+| `spray` | `active`: bool | Hold-to-spray pompbesturing op GPIO 25 (`W25 1`/`W25 0`). `active: true` zet de pomp aan (max. 5 s veiligheidstimeout, laat de 30 s watertank leeglopen); `active: false` zet de pomp meteen uit. |
 | `extinguish` | — | Start de automatische blusroutine (actie 2). |
-| `stop` | — | Noodstop: stilstaan, pomp uit, blusroutine afbreken. |
+| `stop` | — | Noodstop. De server stopt de robot, zet de pomp meteen uit (`W25 0`) en breekt elke actieve spuit- of blusroutine af, ook bij verbreking van de actieve besturingsverbinding. Een enkel `kbalance`-commando krijgt voorrang op een actieve WebSocket-taak op het BiBoard. |
+| `action` | `command`: string (bijv. `ksit`, `kup`, `khi`, `kbalance`, of `toggle_sit`) | Voert een van de genoemde commando’s uit. `toggle_sit` wisselt tussen zitten (`ksit`) en rechtstaan (`kup`). |
+| `subscribe_frames` | `enabled` (bool, standaard `true`) | Optioneel. Vraagt de server om het camerabeeld ook als binaire JPEG-frames over deze WebSocket te sturen (voor de VR-textuur). Een client die dit niet stuurt, krijgt alleen JSON. |
 
 ### Van server naar app
 
 | `type` | Velden | Betekenis |
 |---|---|---|
-| `status` | `battery` (V), `water` (0–100 %), `connected` (`{ "biboard": bool, "camera": bool }`) | Elke seconde. |
-| `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C) | Resultaat van de warmtesensor, minstens 2 keer per seconde. `level` stuurt de branddetectiemeter: hoe hoger de temperatuur, hoe hoger `level`. `detected` is `true` als `level` boven de drempel ligt. |
-| `extinguish_state` | `state`: `searching`, `positioning`, `spraying`, `done`, `failed` | Voortgang van de blusroutine. |
+| `status` | `battery` (V), `water` (0–100 %), `connected` (`{ "biboard": bool, "camera": bool, "robot": bool }`), `control_target` (`studio` of `bittle`); optioneel `fps` (beelden per seconde van de camera), `gait` en `gait_name` (huidige gang, zoals bij `robot_gait`) | Meteen bij verbinding en elke seconde. `robot` geeft aan of het gekozen besturingsdoel bereikbaar is; `biboard` blijft de status van de fysieke verbinding. |
+| `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C), `source` (optioneel: `sensor`, `sim` of `none`) | Resultaat van de warmtesensor, minstens 2 keer per seconde. `level` stuurt de branddetectiemeter: hoe hoger de temperatuur, hoe hoger `level`. `detected` is `true` als `level` boven de drempel ligt. `source` zegt waar de waarde vandaan komt: `sensor` is de echte MLX90614, `sim` de camerasimulator, `none` nog geen meting. |
+| `extinguish_state` | `state`: `searching`, `positioning`, `spraying`, `done`, `failed`, `empty` | Voortgang van de blusroutine of handmatige spuitactie (`empty` als de tank op 0 % staat). |
 | `fire_out` | — | Het vuur is uit: de app speelt het blafgeluid en toont een melding. |
+| `robot_gait` | `gait` (code zoals `kwkF`, `ktrF`, `kbalance`), `name` (leesbare naam), `turbo` (bool) | Huidige gang van de robot naar aanleiding van joystick of knoppen. |
 
 Voorbeelden:
 
@@ -50,25 +64,78 @@ Voorbeelden:
 { "type": "fire", "detected": true, "level": 72, "temperature": 48.6, "ambient": 23.4 }
 ```
 
+Binaire berichten op `/ws` zijn altijd JPEG-frames en komen alleen na `subscribe_frames`. Al het andere is JSON.
+
+De gsm toont de videostatus apart en gebruikt de Marshall SVG-elementen uit `ui-ux/marshall-ui-svg/` (landscape fullscreen, iOS long-press bescherming). De interactieve SVG-joystick volgt `connected.robot`: tijdens het slepen stuurt hij `drive` en bij loslaten `drive` met `x: 0, y: 0`. De spuitknop stuurt `spray` met `active: true` zolang hij ingedrukt blijft en `active: false` bij loslaten. Emote-knoppen sturen `toggle_sit` en `khi`, en de knop **Stop** stuurt `stop`.
+
+## Meta Quest VR-besturing & Knoppenmapping
+
+In de WebXR-omgeving (`https://<laptop-ip>:8443`):
+
+| Controller / Input | Actie | Gang / Commando |
+|---|---|---|
+| **Thumbstick Y >= 0.25** | Vooruit lopen | `kwkF` |
+| **Thumbstick Y >= 0.25 + X > 0.35** | Rechts afbuigen voorwaarts | `kwkR` |
+| **Thumbstick Y >= 0.25 + X < -0.35** | Links afbuigen voorwaarts | `kwkL` |
+| **Grip ingedrukt + Y >= 0.25** | Turbo draf vooruit / sturen | `ktrF`, `ktrR`, `ktrL` |
+| **Thumbstick Y <= -0.25** | Achteruit stappen | `kbk` (`kbkR`, `kbkL`) |
+| **Thumbstick \|Y\| < 0.25 & \|X\| > 0.30** | Ter plaatse draaien | `kwkR` / `kwkL` |
+| **Deadzone (straal < 0.18)** | Stilstaan in balans | `kbalance` |
+| **A-knop** | Zitten / Opstaan wisselen | `toggle_sit` (`ksit` / `kup`) |
+| **B-knop** | Begroeten (pootje zwaaien) | `khi` |
+| **LT (Left Trigger) ingedrukt** | Vizier vergrendelen / spuitklaar maken | Lokaal HUD-vizier |
+| **LT + RT (Right Trigger) ingedrukt** | Water spuiten (hold-to-spray) | `spray` (`active: true` / `false`) |
+| **X-knop** | Begroeten (pootje zwaaien) | `khi` |
+| **Y-knop** | Noodstop (beweging en pomp uit) | `stop` |
+
+## Prototype-server (`software/server/main.py`)
+
+- **Poorten:** HTTP op `8000` (browser, camera- en sensoringest) en HTTPS op `8443` (Meta Quest 2, WebXR). Beide delen dezelfde toestand.
+- **Auto-Discovery:** Wanneer het BiBoard telemetrie post naar `/api/sensor`, detecteert de server het client-IP (`request.client.host`) en koppelt automatisch de achtergrond WebSocket `ws://<DOG_IP>:81`.
+- **Endpoints van de server:**
+
+| Endpoint | Richting | Inhoud |
+|---|---|---|
+| `GET /frame.jpg` | server naar browser | Het laatste camerabeeld als één JPEG (voor de WebGL-textuur). |
+| `GET /assets/ui/...` | server naar browser | Statische Marshall SVG-assets uit `ui-ux/marshall-ui-svg/`. |
+| `POST /api/camera/frame` | camera of lokaal Studio-tabblad naar server | Body: één ruwe JPEG. Antwoord: `{ "ok": true, "seq": <volgnummer> }`, of `400` bij een lege body. In Studio-simulatiemodus worden alleen frames van het lokale Studio-tabblad geaccepteerd. |
+| `WS /ws/camera` | camera naar server | Binaire berichten zijn JPEG-frames. Tekstberichten zijn JSON: `{ "type": "sensor", "temperature": <°C>, "ambient": <°C> }`. Gebruikt door de camerasimulator. |
+| `POST /api/sensor` | sensor/BiBoard naar server | Zie \"Warmtesensor naar server\" hieronder. |
+
 ## Server en BiBoard
 
 - De server gebruikt de bestaande Petoi-commando's over de WebSocket van de OpenCat-firmware (poort 81).
-- Joystick naar gang: de server zet `drive` om in Petoi-loopcommando's (`kwkF`, `kwkL`, `kwkR`, `kbk`, `kbalance`, ...). De exacte mapping legt het Software-team vast na het testen.
-- Batterij: het `P`-commando. Het antwoord heeft de vorm `Voltage: 7.42 V`.
-- Pomp: het `W`-commando (pin schrijven, binair verstuurd zoals Petoi's `ardSerial.py` dat doet). De pin is nog te bepalen.
-- Waterniveau: het `R`-commando op een analoge ingang (GPIO 34, 35, 36 of 39). Nog te bepalen welke.
-- **De pomp moet altijd een timeout hebben**, zodat hij nooit blijft lopen als de verbinding wegvalt.
+- Formaat: `{"type": "command", "taskId": "...", "commands": ["<gait>"]}` met fallback naar platte tekst strings.
+- Joystick naar gang: de server zet `drive` om via `software/server/bittle_driver.py`. Commando's worden enkel verzonden wanneer de gang daadwerkelijk verandert om bus- en WiFi-congestie te voorkomen.
 
-Nog te beslissen: of de blusroutine een eigen firmware-commando wordt, of een reeks commando's die de server stuurt.
+## Server en Bittle Studio
 
-## Server en XIAO
+- Met `BITTLE_STUDIO=1` bestuurt de server uitsluitend de hoofdrobot in de lokale Bittle Studio. Dit schakelt de WebSocket- en seriële verbinding met het BiBoard en automatische IP-detectie uit. Sensor- en cameragegevens blijven beschikbaar.
+- De server stuurt hetzelfde OpenCat-commando via `POST /api/skill` met body `{ "command": "kwkF" }`. Bittle Studio bevestigt de opdracht met `simulated: true`. Bij beweging hervat de server de fysicasimulatie via `POST /api/command` met body `{ "action": "run", "value": true }`.
+- Loslaten, stoppen, verlies van de actieve verbinding en de rijtimeout gebruiken ook in Studio het bestaande balanscommando `kbalance`.
+- In simulatiemodus stuurt het open Studio-tabblad JPEG-frames naar de lokale portal (`POST http://127.0.0.1:8000/api/camera/frame`). De bron is standaard **Perspective**. Met **Dog POV** in de Studio-werkbalk schakelt de portal over op een camera die meedraait met de kop van de hoofdrobot (`head-link`); de Studio-werkweergave blijft op **Perspective**. De portal toont het gekozen beeld via dezelfde video-endpoints als de echte camera. De XIAO en camerasimulator kunnen in deze modus nog warmtegegevens leveren, maar hun videobeeld wordt niet gebruikt.
 
-- De XIAO serveert een MJPEG-stream over HTTP.
-- De MLX90614 geeft twee waarden: `temperature` (wat de sensor ziet) en `ambient` (de temperatuur van de sensor zelf), allebei in °C.
-- Het bord met de sensor biedt die twee waarden aan; de server rekent `level` uit. Op welk bord de sensor komt, is nog te beslissen.
+### Fysieke Bittle aansturen via Studio
 
-### Branddetectiemeter (`level`)
+- Met `BITTLE_STUDIO_SERIAL=1` biedt de server `/ws/studio-serial` aan. Alleen een lokaal Studio-tabblad (`http://127.0.0.1:8765` of `http://localhost:8765`) kan deze WebSocket openen. Er is één actieve Studio-verbinding tegelijk.
+- Studio opent de WebSocket wanneer het een echte seriële verbinding heeft en stuurt de ontvangen OpenCat-commandogroepen naar dezelfde poort als zijn eigen console. Het berichtformaat is hetzelfde als voor de BiBoard-WebSocket. De server verwerkt de besturing pas wanneer Studio is verbonden.
+- Deze modus gebruikt uitsluitend de seriële verbinding van Studio. `BITTLE_STUDIO=1`, automatische IP-detectie en directe BiBoard-aansturing zijn in deze modus uitgeschakeld.
+- De rijtimeout en noodstop sturen `kbalance` via Studio. Bij verlies van de WebSocket vraagt Studio de balanshouding aan zolang de seriële poort beschikbaar is. Een weggevallen Bluetooth-link kan geen stopcommando ontvangen.
+- **Pompcommando's via `/ws/studio-serial`:** de server stuurt `{ "type": "pump", "pin": 25, "on": true|false }`, waarop `studio-serial.js` `W25 1` of `W25 0` naar het BiBoard schrijft (en automatisch `W25 0` bij verbreken van de WebSocket).
+- **Warmtetelemetrie via `/ws/studio-serial`:** het BiBoard stuurt over Bluetooth SPP / USB Serial elke 200 ms (5 Hz) `TEMP:obj=<C>,amb=<C>`; `studio-serial.js` vangt deze regels op en stuurt `{ "type": "sensor", "temperature": <°C>, "ambient": <°C> }` naar de server.
 
-- De server rekent `level` uit het verschil `temperature - ambient`: 0 bij geen verschil, 100 bij het verschil van een theelichtje van dichtbij. Daartussen loopt de meter mee.
-- Het verschil van een vol theelichtje en de drempel voor `detected` worden vastgelegd na tests. Tot dan: nog te bepalen.
-- Eindpunten en verversingsfrequentie: nog vast te leggen door het Software-team.
+## Server en Warmtesensor (MLX90614)
+
+De MLX90614 hangt aan de Grove I2C-poort van het BiBoard V1 (SDA = GPIO 21, SCL = GPIO 22).
+
+- **Bus-synchronisatie:** De ESP32 IMU-taak (`taskIMU` op Core 0) en de sensor-loop delen dezelfde I2C-bus via `i2cBusMutex` (WiFi-sketch) of OpenCat's `cameraLockI2c` / `imuLockI2c` lock (`software/firmware/biboard_mlx90614/mlx90614_bittle.h`).
+- **Klok:** Tijdens de MLX90614 SMBus-uitlezing schakelt de firmware naar **100 kHz**, en keert daarna terug naar **400 kHz** voor de gyro.
+- **Telemetrie (WiFi-pad):** Het BiBoard stuurt metingen via HTTP-`POST` naar `http://<laptop-ip>:8000/api/sensor` (elke 250 ms = 4 Hz) met body `{ "temperature": 48.6, "ambient": 23.4 }`. Antwoord: `{ "ok": true, "level": 72 }`.
+- **Telemetrie (Bluetooth/Serial-pad via Studio):** `mlx90614_bittle.h` schrijft elke 200 ms (5 Hz) `TEMP:obj=<C>,amb=<C>` over `SerialBT`/`Serial`, wat `studio-serial.js` doorstuurt over `/ws/studio-serial`.
+- **Branddetectiemeter (`level`):** De server berekent `level = min(100, round((delta / 35.0) * 100))` waarbij `delta = max(0, temperature - ambient)`. Vanaf level 45 wordt `fire_detected = true`.
+
+## Pomp (MOSFET op BiBoard)
+
+- **Pin:** **GPIO 25** (Grove Digital/UART-poort op BiBoard V1), aangestuurd via `W25 1` (aan) en `W25 0` (uit).
+- **Veiligheidstimeout:** `software/firmware/biboard_mlx90614/pump_mosfet.h` forceert een harde firmware-cutoff na **5 seconden** (`MAX_SPRAY_MS = 5000`), ook als de verbinding wegvalt. De server hanteert eveneens een 5 s limiet en zet de pomp meteen uit bij `stop` of verbindingsverlies.
+- **Watertank-simulatie:** zolang er nog geen fysieke waterniveausensor is aangesloten, loopt `water` in de server tijdens het spuiten lineair leeg in **30 seconden** (`TANK_EMPTY_SECONDS = 30.0`).
