@@ -39,8 +39,8 @@ Werkend prototype voor videostreaming, besturing via gsm en Meta Quest WebXR, wa
   - Implementeert het JSON WebSocket-protocol uit [`docs/interfaces.md`](../docs/interfaces.md) (`status`, `fire`, `drive`, `spray`, `extinguish`, `action`, `stop`), inclusief 30 s watertank-simulatie en 5 s veiligheidstimeout op de pomp.
 - [`server/bittle_driver.py`](server/bittle_driver.py): vertaalt joystick- en VR-inputs naar Petoi OpenCat-gangen (`kwkF`, `ktrF`, `kwkL`, `kwkR`, `kbk`, `kbalance`, `ksit`, `kup`, `khi`).
 - [`server/static/index.html`](server/static/index.html) & [`server/static/ui-assets.js`](server/static/ui-assets.js): Web- en WebXR-portaal (Three.js) met Marshall SVG UI-assets (`ui-ux/marshall-ui-svg/`): op gsm interactieve SVG-joystick, hold-to-spray spuitknop, emotes en landscape fullscreen; in VR compacte SVG-badgebalk, richtvizier, vuur- en waterbotmeter, en besturing (thumbstick, grip turbo, A zit/sta, B/X begroeten, LT vergrendelen, LT+RT spuiten, Y noodstop).
-- [`server/static/studio-serial.js`](server/static/studio-serial.js) & [`server/static/studio-viewport.js`](server/static/studio-viewport.js): koppelingen met Bittle Studio voor seriële/Bluetooth-besturing + pomp (`W25 1`/`W25 0`) + MLX90614-telemetrie (`TEMP:obj=...,amb=...`), en live viewport-streaming (**Perspective** / **Dog POV**).
-- [`firmware/biboard_mlx90614/`](firmware/biboard_mlx90614/README.md): OpenCatEsp32-headers voor de MLX90614 op BiBoard Grove I2C (`mlx90614_bittle.h`) en de MOSFET-waterpomp op GPIO 25 (`pump_mosfet.h`).
+- [`server/static/studio-serial.js`](server/static/studio-serial.js) & [`server/static/studio-viewport.js`](server/static/studio-viewport.js): koppelingen met Bittle Studio voor seriële/Bluetooth-besturing + pomp (`W10 1~`/`W10 0~`) + MLX90614-telemetrie (`TEMP:obj=...,amb=...`), en live viewport-streaming (**Perspective** / **Dog POV**).
+- [`firmware/biboard_mlx90614/`](firmware/biboard_mlx90614/README.md): OpenCatEsp32-headers voor de MLX90614 op BiBoard Grove I2C (`mlx90614_bittle.h`) en de MOSFET-waterpomp op GPIO 10 (`pump_mosfet.h`).
 - [`camera_sim/simulator.py`](camera_sim/simulator.py): gesimuleerde XIAO ESP32-S3 Sense + MLX90614 (synthetische theelichtje-scène, webcam of video via `--source`).
 
 ### Quick Start (One Command)
@@ -89,7 +89,7 @@ Voor handmatig starten in twee terminals: gebruik `bash software/run_prototype.s
 Open op de gsm via hetzelfde netwerk het HTTPS-adres van de portal (of `http://<laptop-ip>:8000/` als het lokale certificaat niet vertrouwd is; WebXR is alleen nodig voor de Quest). Kies **Control on phone**: de pagina vraagt automatisch landscape fullscreen aan (met bescherming tegen iOS long-press selectie).
 
 - **SVG-joystick:** sleep om te rijden en laat los om te stoppen (`x: 0, y: 0`).
-- **Spuitknop (hold-to-spray):** houd ingedrukt om de MOSFET-pomp op GPIO 25 te activeren; loslaten zet de pomp meteen uit. De waterboog toont het resterende niveau (30 s simulatie).
+- **Spuitknop (hold-to-spray):** houd ingedrukt om de MOSFET-pomp op GPIO 10 (`TX` op Grove `RX TX 5V GND`) te activeren; loslaten zet de pomp meteen uit. De waterboog toont het resterende niveau (30 s simulatie).
 - **Emotes & Stop:** knoppen voor zitten/staan (`toggle_sit`), pootje (`khi`) en **Stop** (noodstop: stopt beweging en pomp).
 
 - **Virtuele hond:** start met `./software/start_vr.sh --sim`. Het Studio-tabblad levert het beeld (**Perspective** of **Dog POV**).
@@ -112,7 +112,7 @@ Start de prototypeserver met `BITTLE_STUDIO_SERIAL=1 bash software/run_prototype
 Voor gelijktijdige warmtetelemetrie en pompbesturing over Bluetooth / USB Serial via OpenCatEsp32 zijn twee headers voorzien in [`firmware/biboard_mlx90614/`](firmware/biboard_mlx90614/README.md):
 
 - `mlx90614_bittle.h`: leest de MLX90614 op 5 Hz uit met `cameraLockI2c`/`imuLockI2c` I2C-vergrendeling en 100 kHz SMBus, en stuurt `TEMP:obj=...,amb=...` naar `studio-serial.js`.
-- `pump_mosfet.h`: stuurt de MOSFET-waterpomp op **GPIO 25** aan (`W25 1`/`W25 0`) met een harde 5 s veiligheidstimeout (`MAX_SPRAY_MS = 5000`).
+- `pump_mosfet.h`: stuurt de MOSFET-waterpomp op **GPIO 10** (`TX` op Grove `RX TX 5V GND`) aan (`W10 1~`/`W10 0~`) met een harde 5 s veiligheidstimeout (`MAX_SPRAY_MS = 5000`).
 
 ---
 

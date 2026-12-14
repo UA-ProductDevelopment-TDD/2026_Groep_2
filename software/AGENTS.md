@@ -21,7 +21,7 @@ Alle berichtformaten en poorten staan in [`docs/interfaces.md`](../docs/interfac
 - **BiBoard V1** = ESP32. De OpenCat-firmware heeft al een WiFi WebSocket-server op **poort 81** (`src/webServer.h`, met WiFiManager).
 - Firmwarecommando's die we gebruiken: loopcommando's (`kwkF`, `kbalance`, ...), `P` (batterijspanning), `W` (pin schrijven), `R` (pin lezen). `W` en `R` worden **binair** verstuurd, zoals in Petoi's `ardSerial.py`.
 - **GPIO 34, 35, 36, 39** (de analoge Grove-poorten, `ANALOG1–4` in `src/OpenCat.h`) zijn **alleen ingangen**. Gebruik ze voor de waterniveausensor, niet voor de pomp.
-- **Pomppin:** **GPIO 25** (Grove Digital/UART-poort) schakelt de MOSFET-pomp via `W25 1`/`W25 0` met een harde 5 s veiligheidstimeout in `firmware/biboard_mlx90614/pump_mosfet.h` (en in `server/main.py`).
+- **Pomppin:** **GPIO 10** (`UART_TX2`, de `TX`-pin op de Grove `RX TX 5V GND`-poort) schakelt de MOSFET-pomp via `W10 1~`/`W10 0~` met een harde 5 s veiligheidstimeout in `firmware/biboard_mlx90614/pump_mosfet.h` (en in `server/main.py`).
 - De XIAO deelt alleen 5V/GND met het BiBoard. Er is geen dataverbinding tussen beide.
 - **Warmtesensor: DFRobot MLX90614** (beslissing #17), I2C-adres 0x5A op het BiBoard V1 (`GPIO 21/22`). Hij geeft één temperatuur (gemiddeld over zijn beeldhoek) en de omgevingstemperatuur. Geen positie in beeld, dus geen warmtebeeld.
 - De MLX90614 werkt officieel op maximaal 100 kHz (SMBus). Controleer elke uitlezing met de PEC-checksum (`tests/mlx90614_test/` en `firmware/biboard_mlx90614/mlx90614_bittle.h`), en vergrendel de I2C-bus (`cameraLockI2c`/`imuLockI2c`) zodat `taskIMU` niet botst. Telemetrie loopt via Bluetooth/Serial (`TEMP:obj=...,amb=...` op 5 Hz naar Bittle Studio) én via WiFi HTTP `POST /api/sensor` (4 Hz).
