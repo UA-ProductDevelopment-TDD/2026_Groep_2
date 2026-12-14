@@ -6,11 +6,13 @@ Prijzen zijn grove schattingen. Werk de kolom "Status" bij zodra iets besteld of
 
 | Component | Rol |
 |---|---|
-| Petoi Bittle X met BiBoard V1 en batterij (2S, 7,4 V) | De robot; aangestuurd via WiFi (WebSocket, poort 81) |
+| Petoi Bittle X met BiBoard V1 en batterij (2S, 7,4 V) | De robot; aangestuurd via WiFi (WebSocket, poort 81) of Bluetooth/USB Serial via Bittle Studio |
+| Seeed XIAO ESP32-S3 Sense | Camera; streamt MJPEG-beeld over WiFi (`:81/stream`) naar de server (`software/firmware/xiao_camera/`) |
 | Meta Quest 3 | VR-bediening via de browser (WebXR) |
 | Grovekit | Inhoud nog na te kijken (zie hieronder) |
-| DFRobot MLX90614 (I2C, adres 0x5A) | Warmtesensor voor de branddetectiemeter. Getest op een Arduino UNO R4 (zie `software/tests/mlx90614_test/`) |
-| Laptop | Draait de server in Docker |
+| DFRobot MLX90614 (I2C, adres 0x5A) | Warmtesensor voor de branddetectiemeter. Geïntegreerd op BiBoard V1 Grove I2C (`GPIO 21/22`) |
+| MOSFET-pompschakeling (GPIO 25) | Aansturing van de waterpomp via Grove Digital/UART op het BiBoard (`W25 1`/`W25 0`, `pump_mosfet.h`) |
+| Laptop | Draait momenteel de FastAPI-prototypeserver (`start_vr.sh` / `run_prototype.sh`); Docker nog voorzien |
 | Gsm's | Bediening via de browser |
 | 3D-printer + filament | Helm, rugzak met tank, spuitmond, camerahouder |
 
@@ -31,10 +33,10 @@ Heeft de kit een eigen bordje (Arduino of Seeeduino)? Dat is niet nodig: het BiB
 
 | Component | Voorstel | ± Prijs | Status | Opmerking |
 |---|---|---|---|---|
-| Camera | Seeed XIAO ESP32-S3 Sense | €15 | te bestellen | Streamt beeld en warmtedata over WiFi naar de server |
+| Camera | Seeed XIAO ESP32-S3 Sense | €15 | aanwezig / getest | Streamt beeld over WiFi naar de server (`xiao_camera.ino`) |
 | Warmtesensor | MLX90640-BAB (55°) | — | niet meer nodig | Vervangen door de MLX90614 die al aanwezig is (beslissing #17) |
 | 5V-voeding | Buck-converter 7,4 V naar 5 V (bv. Mini560) | €3 | te bestellen | Voedt de XIAO en de pomp vanuit de Bittle-batterij |
-| Pompschakeling | Logic-level MOSFET-module + flyback-diode | €2 | te bestellen | Een GPIO kan een pomp niet rechtstreeks aansturen |
+| Pompschakeling | Logic-level MOSFET-module + flyback-diode | €2 | aanwezig / getest | Aangesloten op BiBoard GPIO 25 (`pump_mosfet.h`) |
 | Waterniveau | Contactloze sensor (bv. XKC-Y25) of 2 elektrodes in de tank | €1–5 | te bestellen | Op een analoge ingang van het BiBoard (GPIO 34–39) |
 | Kabels | JST-/Dupont-connectoren, dunne siliconendraad, krimpkous | €5 | te bestellen | |
 
@@ -43,7 +45,7 @@ Heeft de kit een eigen bordje (Arduino of Seeeduino)? Dat is niet nodig: het BiB
 | Component | Voorstel | ± Prijs | Status | Opmerking |
 |---|---|---|---|---|
 | Pomp | Mini-pompje 3–5 V (dompel- of membraanpomp) | €3–8 | te bestellen | Zo licht mogelijk |
-| Slangetje | Siliconen, Ø 3–4 mm | €3 | te bestellen | Van de tank naar de achterpoten |
+| Slangetje | Siliconen, Ø 3–4 mm | €3 | te bestellen | Van de tank naar de spuitmond langs de kop |
 | Tank | Zelf printen in PETG, of een klein flesje | — | te ontwerpen | Maximaal ±30–50 ml |
 | Spuitmond | 3D-print of een dosseernaald | €1 | te ontwerpen | |
 | Waterdicht maken | Conformal coating of siliconenkit | €5–10 | te bestellen | Voor de elektronica dicht bij het water |
@@ -59,4 +61,4 @@ Heeft de kit een eigen bordje (Arduino of Seeeduino)? Dat is niet nodig: het BiB
 
 - **Gewicht:** de Bittle X kan maar een beperkte last dragen. Tel alles samen (tank met water, pomp, XIAO, sensor, helm) en test eerst met gewichten. Gebruik Bittle_URDF en de simulator voor het zwaartepunt.
 - **Batterij:** servo's, de camerastream (±300 mA) en de pomp hangen aan één batterij. Meet hoe lang Marshall kan spelen.
-- **Pinnen op het BiBoard:** GPIO 34–39 (de analoge Grove-poorten) zijn alleen ingangen. Voor de pomp moet een vrije uitgang gezocht worden (Grove-UART of een vrije servopoort). Test eerst met een LED en het `W`-commando.
+- **Pinnen op het BiBoard:** GPIO 34–39 (de analoge Grove-poorten) zijn alleen ingangen. Voor de pomp is **GPIO 25** gekozen op de Grove Digital/UART-poort (`W25 1`/`W25 0`).

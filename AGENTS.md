@@ -6,16 +6,16 @@ Dit bestand geeft AI-tools (Claude Code, Antigravity, ...) en mensen de context 
 
 Uitbreiding voor de **Petoi Bittle X** (vierpotige robothond, controller **BiBoard V1**), gemaakt voor het practicum Technology-Driven Design (Productontwikkeling, Universiteit Antwerpen, 2026-2027).
 
-Thema: **Paw Patrol**. Bittle wordt **Marshall**, de brandweerpup. Het is een spelrobot voor kinderen, zodat ze vertrouwd raken met robots. Marshall zoekt een brand en "plast" die uit met water uit een tankje op zijn rug.
+Thema: **Paw Patrol**. Bittle wordt **Marshall**, de brandweerpup. Het is een spelrobot voor kinderen, zodat ze vertrouwd raken met robots. Marshall zoekt een brand en blust die met water uit een tankje op zijn rug via een buisje langs zijn kop.
 
 ### Gedrag
 
 1. **Actie 1, manueel: de brand zoeken.** Het kind bestuurt Marshall met een joystick op een gsm of een Meta Quest 3, en ziet live wat de camera op zijn kop ziet.
-2. **Actie 2, automatisch: blussen.** Na een druk op de knop "blussen" zoekt Marshall de vlam met de warmtesensor, positioneert zich (de spuitmond zit tussen de achterpoten, dus hij moet zich omdraaien) en spuit water. Dit verandert waarschijnlijk naar een aim assist (zie "Nog te beslissen").
+2. **Actie 2, automatisch: blussen.** Na een druk op de knop "blussen" zoekt Marshall de vlam met de warmtesensor, positioneert zich (met het waterbuisje langs zijn kop naar voren gericht) en spuit water. Dit verandert waarschijnlijk naar een aim assist (zie "Nog te beslissen").
 3. **Feedback** in de app: blafgeluid en melding als het vuur uit is, waterniveau en batterij.
 4. **Branddetectiemeter** in de app: een meter die hoger staat naarmate de warmtesensor een hogere temperatuur meet. Zo kan het kind "warm of koud" spelen tijdens het zoeken. Er is geen warmtebeeld over de video.
 
-Cyclus: patrouilleren, brand vinden, positioneren, plassen, verder patrouilleren.
+Cyclus: patrouilleren, brand vinden, positioneren, blussen, verder patrouilleren.
 
 Demo: een **echt theelichtje** in een niet-brandbare schaal, met een volwassene erbij.
 
@@ -48,6 +48,8 @@ Berichtformaten en poorten staan in [`docs/interfaces.md`](docs/interfaces.md). 
 
 Achtergrond en redenen: [`docs/beslissingen.md`](docs/beslissingen.md). Onderdelen: [`docs/componenten.md`](docs/componenten.md).
 
+> **Huidige prototype-stack:** het werkende prototype draait rechtstreeks via FastAPI (`software/server/main.py`, zonder Docker) en serveert `software/server/static/` (vanilla JS, Three.js en de SVG-assets uit `ui-ux/marshall-ui-svg/`).
+
 ## Teams en mappen
 
 | Team | Map | Leden | Verantwoordelijkheid |
@@ -78,18 +80,22 @@ Alle in de org [UA-ProductDevelopment-TDD](https://github.com/UA-ProductDevelopm
 - **Open vragen:** staat iets op "nog te beslissen", vul het dan niet zelf in. Vraag het aan de gebruiker.
 - **Veiligheid:** water en elektronica zitten dicht bij elkaar en de demo gebruikt een open vlam bij kinderen. Schakel de pomp altijd met een timeout uit, zodat hij nooit blijft lopen.
 
-## Status (oktober 2026)
+## Status (december 2026)
 
-- Concept en architectuur liggen vast; er is nog geen code.
-- Aanwezig: Bittle X met BiBoard V1, Meta Quest 3, een Grovekit (inhoud nog niet volledig bekend), een DFRobot MLX90614-warmtesensor (getest, werkt).
-- Te bestellen: XIAO ESP32-S3 Sense, pomp en toebehoren (zie `docs/componenten.md`). De MLX90640 hoeft niet meer besteld te worden.
+- **Prototypeserver:** [`software/server/main.py`](software/server/main.py) draait met HTTP (`:8000`) en HTTPS/WSS (`:8443`), plus start-/stopscripts (`software/start_vr.sh`, `software/stop_vr.sh`, `software/run_prototype.sh`).
+- **Livebeeld:** werkt via de **Seeed XIAO ESP32-S3 Sense** (`software/firmware/xiao_camera/`), via de Bittle Studio-viewport (**Perspective** en **Dog POV** in simulatiemodus), of via de lokale camerasimulator (`software/camera_sim/simulator.py`).
+- **Robotbesturing:** Bittle X wordt aangestuurd via Bittle Studio (PyBullet-simulatie met `--sim` of fysieke Bittle via Bluetooth/USB serial) of direct via de BiBoard WiFi WebSocket (`:81`).
+- **Warmtesensor:** de **DFRobot MLX90614** hangt aan de Grove I2C-poort van het BiBoard V1 (`GPIO 21/22`) met I2C-busvergrendeling (`cameraLockI2c`/`imuLockI2c`) en 100 kHz SMBus. Telemetrie werkt zowel via Bluetooth/USB Serial (`TEMP:obj=...,amb=...` op 5 Hz naar Bittle Studio) als via WiFi HTTP `POST /api/sensor` (4 Hz).
+- **Waterpomp:** MOSFET-pompschakeling op **GPIO 25** (Grove Digital/UART-poort van BiBoard V1, `software/firmware/biboard_mlx90614/pump_mosfet.h` met harde 5 s veiligheidstimeout), aangestuurd via `W25 1`/`W25 0` met gesimuleerde 30 s watertank-leegloop.
+- **Gsm- en VR-interface:** geïntegreerd met Marshall SVG UI-assets (`ui-ux/marshall-ui-svg/`). Op de gsm: interactieve SVG-joystick, hold-to-spray spuitknop, emotes, landscape fullscreen en iOS long-press fix. In VR: compacte SVG-badgebalk, richtvizier, vuur- en waterbotmeter, en tweehandig spuiten (LT vergrendelen + RT spuiten).
+- **Nog niet aanwezig in de repo:** definitieve 3D-print/CAD-bestanden in `hardware/`, fysieke waterniveausensor, Docker-setup en kalibratie op een echt theelichtje.
 
 ### Nog te beslissen
 
-- Of het blussen automatisch blijft, of een **aim assist** wordt: het kind stuurt en mikt zelf, de robot helpt onopvallend bij (bv. bijsturen naar de warmste richting), zodat het kind het gevoel heeft dat het zelf blust. Dit is waarschijnlijk de richting, maar nog niet beslist.
-- Welke uitgangspin op het BiBoard de pomp schakelt (eerst testen met een LED en het `W`-commando).
+- Of het blussen voor de einddemo automatisch blijft, een **aim assist** wordt, of manueel hold-to-spray blijft (manueel spuiten via de gsm-spuitknop en VR LT+RT werkt nu, maar de definitieve keuze voor de einddemo ligt nog open).
 - Of de blusroutine een eigen firmware-commando wordt, of een reeks commando's vanaf de server.
 - Welke andere onderdelen uit de Grovekit bruikbaar zijn.
-- Waar de MLX90614 komt (op de kop of bij de spuitmond) en op welk bord (XIAO of BiBoard).
+- De definitieve fysieke plaatsing van de MLX90614 op het chassis (exacte montage op de kop naast camera en spuitmond; elektrisch hangt hij aan het BiBoard).
 - De schaal van de branddetectiemeter (bij welke temperatuur hij leeg en vol staat), na tests met een theelichtje.
+- De fysieke waterniveausensor (momenteel gesimuleerd met een 30 s timer).
 - Het exacte maximumgewicht dat de Bittle X stabiel kan dragen.

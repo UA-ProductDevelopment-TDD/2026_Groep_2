@@ -1,12 +1,14 @@
 # Hardware
 
-Mechanical and electrical design of the add-on.
+Mechanisch en elektrisch ontwerp van de Marshall-uitbreiding.
 
-Put here:
+> **Huidige status:** er staan nog geen CAD- of hardwarebestanden in deze map.
 
-- CAD source files and exported models (STEP, STL)
-- Schematics, wiring diagrams and PCB files
-- Bill of materials
-- Assembly instructions and photos
+## Wat hoort in deze map
 
-Export a neutral format (STEP or STL) next to each native CAD file, so the other teams can open it without the CAD program.
+- CAD-bronbestanden en geëxporteerde modellen (STEP, STL)
+- Elektrische schema's, bedradingsdiagrammen en PCB-bestanden
+- Stuklijst (Bill of Materials)
+- Montage-instructies en foto's
+
+Exporteer naast elk origineel CAD-bestand een neutraal formaat (STEP of STL), zodat de andere teams het zonder het CAD-programma kunnen openen.

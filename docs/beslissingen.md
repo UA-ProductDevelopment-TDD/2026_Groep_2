@@ -35,13 +35,18 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 28 | 2026-12-02 | De VR-portal toont in Studio-simulatiemodus het live **Perspective**-canvas van Bittle Studio. | Dezelfde simulatie en camerahoek zijn zichtbaar op de laptop en in VR. De portal hergebruikt de bestaande JPEG-route, en de launcher voegt het capturescript toe zonder de Studio-checkout te wijzigen. |
 | 29 | 2026-12-02 | **Dog POV** in de Studio-werkbalk schakelt de videobron van de portal om naar een camera op de virtuele kop. | Je kunt vanuit de hond kijken terwijl de laptop de scène van buitenaf blijft tonen. In VR verschijnt het camerabeeld op hetzelfde scherm, zodat de beweging van de hond alleen het videobeeld beïnvloedt. |
 | 30 | 2026-12-02 | Gsm-besturing volgt de verbinding met het geselecteerde besturingsdoel; video heeft een aparte status. | Dezelfde rijpijlen werken met de Studio-simulatie en de echte Bittle. Bij een video-onderbreking kan de bestuurder nog sturen als hij de hond rechtstreeks ziet. |
+| 31 | 2026-12-07 | Marshall SVG UI-assets (`ui-ux/marshall-ui-svg/`) direct geïntegreerd in de prototypeserver (`/assets/ui`) voor gsm en VR, inclusief actieve `-gebruik`-animaties en compacte VR-badgebalk | Eén consistente Paw Patrol-interface voor gsm en VR, gekoppeld aan live telemetrie zonder losse debugpanelen. |
+| 32 | 2026-12-07 | MLX90614-telemetrie via Bluetooth SPP / USB Serial vanaf het BiBoard (`TEMP:obj=...,amb=...` op 5 Hz) door Bittle Studio (`studio-serial.js`) naar `/ws/studio-serial`, met OpenCat `cameraLockI2c`/`imuLockI2c` busvergrendeling en 100 kHz SMBus | Werkt gelijktijdig met Bittle Studio's seriële/Bluetooth-besturing zonder WiFi op het BiBoard en zonder I2C-conflicten met `taskIMU`. |
+| 33 | 2026-12-07 | Waterpomp via MOSFET op **GPIO 25** (Grove Digital/UART-poort van BiBoard V1), aangestuurd via `W25 1`/`W25 0` met harde 5 s veiligheidstimeout (`pump_mosfet.h` en server) en 30 s watertank-simulatie | GPIO 25 is een vrije uitgang op de Grove-poort; dubbele timeout voorkomt dat de pomp blijft lopen bij verbindingsverlies. |
+| 34 | 2026-12-07 | Manueel spuiten (*hold-to-spray*): op gsm via ingedrukt houden van de spuitknop (met landscape fullscreen en iOS long-press fix); in VR via LT indrukken (vergrendelen) + RT ingedrukt houden (spuiten), zonder automatische plas-pose | Directere besturing voor het kind; tweehandige bediening (LT + RT) in VR voorkomt per ongeluk spuiten. |
+| 35 | 2026-12-14 | Spuitmond/waterbuisje langs de kop van de robot (voorwaarts richten) in plaats van tussen de achterpoten; geen plas-pose (`kpee`) of omdraaien meer om te blussen | Eenvoudiger en nauwkeuriger richten met het camerabeeld op de kop; de robot hoeft niet meer om te draaien of een plas-pose aan te nemen. |
 
 ## Nog te beslissen
 
-- Of het blussen automatisch blijft, of een **aim assist** wordt: het kind stuurt en mikt zelf, de robot helpt onopvallend bij (bv. bijsturen naar de warmste richting), zodat het kind het gevoel heeft dat het zelf blust. Dit is waarschijnlijk de richting, maar nog niet beslist. Wordt het een aim assist, dan veranderen het bericht `extinguish` en de toestanden van `extinguish_state` in `docs/interfaces.md`.
-- Welke uitgangspin op het BiBoard de pomp schakelt. Let op: GPIO 34–39 zijn alleen ingangen.
+- Of het blussen voor de einddemo automatisch blijft, een **aim assist** wordt (het kind stuurt en mikt zelf, de robot helpt onopvallend bij), of manueel *hold-to-spray* blijft. Hold-to-spray werkt nu op gsm en VR; wordt het aim assist, dan veranderen `extinguish` en `extinguish_state` in `docs/interfaces.md`.
 - Blusroutine als eigen firmware-commando, of als reeks commando's vanaf de server.
 - Welke andere onderdelen uit de Grovekit bruikbaar zijn.
+- De fysieke waterniveausensor (momenteel gesimuleerd met een 30 s timer).
 - De schaal van de branddetectiemeter, na tests met een theelichtje.
 - Welke variant van de MLX90614 we hebben (BAA = 90°, DCC = 35°, DCI = 5° beeldhoek). Bij 90° helpt een geprint buisje om de beeldhoek te verkleinen.
 - Maximaal gewicht op de Bittle X.

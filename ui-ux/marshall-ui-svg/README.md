@@ -1,26 +1,26 @@
 # Marshall robothond – UI-elementen (SVG)
 
-Elk element is een losse SVG met benoemde lagen (`id`), zodat je onderdelen apart kunt aanpassen of animeren.
+Elk element is een losse SVG met benoemde lagen (`id`), zodat je onderdelen apart kunt aanpassen of animeren. De bestanden worden rechtstreeks geserveerd op `/assets/ui` en gebruikt in [`software/server/static/index.html`](../../software/server/static/index.html) en [`ui-assets.js`](../../software/server/static/ui-assets.js).
 
 ## app/
 | Bestand | Lagen |
 |---|---|
-| `joystick.svg` | `base`, `arrows`, `knob` (verschuif `#knob` met `transform="translate(dx dy)"`) |
-| `spray-shield.svg` | originele spuitknop (altijd actief): `shadow`, `outline`, `rim-fill`, `body`, `gloss`, `drop`, `bubbles` |
-| `spuitknop-laden-000/025/055/080/100.svg` | oplaadbare spuitknop per stand: `rim`, `body-grey`, `fire` (geknipt door `#flameClip`), `fire-core` (`#coreClip`), `embers`, `gloss`, `drop`, `tag`; op 100 % ook `glow` |
+| `joystick.svg`, `joystick-gebruik.svg` | `base`, `arrows`, `knob` (verschuif `#knob` met `transform="translate(dx dy)"`; `-gebruik` heeft actieve animatie) |
+| `spray-shield.svg`, `spray-shield-gebruik.svg` | originele spuitknop (altijd actief): `shadow`, `outline`, `rim-fill`, `body`, `gloss`, `drop`, `bubbles` |
+| `spuitknop-laden-000/025/055/080/100.svg`, `spuitknop-laden-100-gebruik.svg` | oplaadbare spuitknop per stand: `rim`, `body-grey`, `fire` (geknipt door `#flameClip`), `fire-core` (`#coreClip`), `embers`, `gloss`, `drop`, `tag`; op 100 % ook `glow` |
 | `water-arc-animatie.svg` | waterboog loopt leeg (spuiten) en vult weer bij, met glans die over het water schuift — lus van 6 s |
 | `spuitknop-laden-animatie.svg` | zelfde knop, laadt in een lus op van 0 naar 100 % met flakkerende vlammen (SMIL, speelt af in elke browser) |
 | `water-arc.svg` | `track-*`, `fill` — niveau via `stroke-dasharray` op `#fill` (booglengte 355.2) |
-| `emote-zit-sta.svg` | `badge` › `shadow`, `outline`, `body`, `gloss`, `icon` |
-| `emote-pootje.svg` | idem |
+| `emote-zit-sta.svg`, `emote-zit-sta-gebruik.svg` | `badge` › `shadow`, `outline`, `body`, `gloss`, `icon` |
+| `emote-pootje.svg`, `emote-pootje-gebruik.svg` | idem |
 
 ## vr/
 | Bestand | Lagen |
 |---|---|
-| `badge-joystick-L.svg` | `badge`, `icon`, `tag` |
-| `badge-LT-vergrendel.svg`, `badge-RT-spuiten.svg` | `badge`, `body`, `gloss`, `icon`, `tag` |
-| `badge-A-zit-sta.svg`, `badge-B-pootje.svg` | idem |
-| `vizier-open.svg`, `vizier-vergrendeld.svg` | `brackets`, `ring-track`, `lock-progress`, `flame` — voortgang via `stroke-dasharray` (omtrek 465) |
+| `badge-joystick-L.svg`, `badge-joystick-L-gebruik.svg` | `badge`, `icon`, `tag` |
+| `badge-LT-vergrendel.svg`, `badge-LT-vergrendel-gebruik.svg`, `badge-RT-spuiten.svg`, `badge-RT-spuiten-gebruik.svg` | `badge`, `body`, `gloss`, `icon`, `tag` |
+| `badge-A-zit-sta.svg`, `badge-A-zit-sta-gebruik.svg`, `badge-B-pootje.svg`, `badge-B-pootje-gebruik.svg` | idem |
+| `vizier-open.svg`, `vizier-vergrendeld.svg`, `vizier-vergrendelen-gebruik.svg` | `brackets`, `ring-track`, `lock-progress`, `flame` — voortgang via `stroke-dasharray` (omtrek 465) |
 | `water-bot-meter-animatie.svg` | bot loopt leeg en vult weer bij, met golfrand en opstijgende belletjes — lus van 6 s |
 | `vuur-meter-animatie.svg` | vuurmeter loopt op van 0 naar 100 %, het percentage telt mee in stappen van 5 en de vlam-badge flakkert — lus van 6 s |
 | `water-bot-meter.svg` | `outline`, `track`, `fill` (breedte = 348 × % / 100), `gloss` |

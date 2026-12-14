@@ -29,19 +29,19 @@ Je kunt het livebeeld testen met alleen de XIAO en de laptop. De MLX90614 blijft
 
 ## Video Stream & WebXR Server Prototype
 
-Quick prototype for testing WiFi camera video streaming into the main FastAPI server and out to both a 2D web browser and a Meta Quest 2 WebXR VR session.
+Werkend prototype voor videostreaming, besturing via gsm en Meta Quest WebXR, warmtetelemetrie en MOSFET-pompbesturing.
 
-### Components
+### Onderdelen
 
-- [`server/main.py`](server/main.py): Main FastAPI bridge server.
-  - Accepts video streams over WiFi via **Push** (`WS /ws/camera` or `POST /api/camera/frame`) and **Pull** (`CAMERA_STREAM_URL` / `CAMERA_IP` multipart MJPEG).
-  - Broadcasts live video to browsers via `GET /stream` (MJPEG), `GET /frame.jpg`, and binary WebSocket frames on `WS /ws`.
-  - Implements the JSON WebSocket telemetry/control protocol from [`docs/interfaces.md`](../docs/interfaces.md) (`status`, `fire`, `drive`, `extinguish`, `stop`).
-- [`server/bittle_driver.py`](server/bittle_driver.py): Robot driver translating joystick & VR controller inputs into Petoi OpenCat gaits based on **Bittle Studio** (`kwkF`, `ktrF`, `kwkL`, `kwkR`, `kbk`, `kbalance`, `ksit`, `kpee`, `khi`).
-- [`server/static/index.html`](server/static/index.html): Web & WebXR (Three.js) application with a 2D MJPEG view, fire detection meter, manual drive controls, and an **"Enter VR"** mode for Meta Quest 2 featuring **intuitive walking** (thumbstick drive, grip turbo trot, A sit/stand, B/trigger extinguish pose, X wave, Y stop).
-- [`camera_sim/simulator.py`](camera_sim/simulator.py): Simulated XIAO ESP32-S3 Sense camera + MLX90614 thermal sensor server.
-  - Streams an animated Bittle POV with a flickering tea-light flame (or a webcam/video file via `--source 0` or `--source video.mp4`).
-  - Both pushes frames to the main server (`ws://<server-ip>:8000/ws/camera`) and serves an ESP32-compatible MJPEG stream at `http://<sim-ip>:8081/stream`.
+- [`server/main.py`](server/main.py): FastAPI-bridge-server (HTTP `:8000` en HTTPS/WSS `:8443`).
+  - Video-ingest via **Push** (`WS /ws/camera` of `POST /api/camera/frame`) en **Pull** (`CAMERA_STREAM_URL` / `CAMERA_IP` multipart MJPEG).
+  - Live distributie naar browsers via `GET /stream` (MJPEG), `GET /frame.jpg` en binaire WebSocket-frames op `WS /ws`, plus Marshall SVG-assets op `GET /assets/ui/...`.
+  - Implementeert het JSON WebSocket-protocol uit [`docs/interfaces.md`](../docs/interfaces.md) (`status`, `fire`, `drive`, `spray`, `extinguish`, `action`, `stop`), inclusief 30 s watertank-simulatie en 5 s veiligheidstimeout op de pomp.
+- [`server/bittle_driver.py`](server/bittle_driver.py): vertaalt joystick- en VR-inputs naar Petoi OpenCat-gangen (`kwkF`, `ktrF`, `kwkL`, `kwkR`, `kbk`, `kbalance`, `ksit`, `kup`, `khi`).
+- [`server/static/index.html`](server/static/index.html) & [`server/static/ui-assets.js`](server/static/ui-assets.js): Web- en WebXR-portaal (Three.js) met Marshall SVG UI-assets (`ui-ux/marshall-ui-svg/`): op gsm interactieve SVG-joystick, hold-to-spray spuitknop, emotes en landscape fullscreen; in VR compacte SVG-badgebalk, richtvizier, vuur- en waterbotmeter, en besturing (thumbstick, grip turbo, A zit/sta, B/X begroeten, LT vergrendelen, LT+RT spuiten, Y noodstop).
+- [`server/static/studio-serial.js`](server/static/studio-serial.js) & [`server/static/studio-viewport.js`](server/static/studio-viewport.js): koppelingen met Bittle Studio voor seriële/Bluetooth-besturing + pomp (`W25 1`/`W25 0`) + MLX90614-telemetrie (`TEMP:obj=...,amb=...`), en live viewport-streaming (**Perspective** / **Dog POV**).
+- [`firmware/biboard_mlx90614/`](firmware/biboard_mlx90614/README.md): OpenCatEsp32-headers voor de MLX90614 op BiBoard Grove I2C (`mlx90614_bittle.h`) en de MOSFET-waterpomp op GPIO 25 (`pump_mosfet.h`).
+- [`camera_sim/simulator.py`](camera_sim/simulator.py): gesimuleerde XIAO ESP32-S3 Sense + MLX90614 (synthetische theelichtje-scène, webcam of video via `--source`).
 
 ### Quick Start (One Command)
 
@@ -86,7 +86,11 @@ Voor handmatig starten in twee terminals: gebruik `bash software/run_prototype.s
 
 ### Besturen met een gsm
 
-Open op de gsm via hetzelfde netwerk het HTTPS-adres van de portal. Of gebruik `http://<laptop-ip>:8000/` als het lokale certificaat niet vertrouwd is; WebXR is alleen nodig voor de Quest. Kies **Control on phone**. Houd een pijl ingedrukt om te rijden en laat los om te stoppen. De knop **Stop** geeft een noodstop.
+Open op de gsm via hetzelfde netwerk het HTTPS-adres van de portal (of `http://<laptop-ip>:8000/` als het lokale certificaat niet vertrouwd is; WebXR is alleen nodig voor de Quest). Kies **Control on phone**: de pagina vraagt automatisch landscape fullscreen aan (met bescherming tegen iOS long-press selectie).
+
+- **SVG-joystick:** sleep om te rijden en laat los om te stoppen (`x: 0, y: 0`).
+- **Spuitknop (hold-to-spray):** houd ingedrukt om de MOSFET-pomp op GPIO 25 te activeren; loslaten zet de pomp meteen uit. De waterboog toont het resterende niveau (30 s simulatie).
+- **Emotes & Stop:** knoppen voor zitten/staan (`toggle_sit`), pootje (`khi`) en **Stop** (noodstop: stopt beweging en pomp).
 
 - **Virtuele hond:** start met `./software/start_vr.sh --sim`. Het Studio-tabblad levert het beeld (**Perspective** of **Dog POV**).
 - **Echte hond:** start met `./software/start_vr.sh` en verbind de Bittle via **Bluetooth / USB serial** in Studio. Laat het Studio-tabblad open. Het beeld komt van de ingestelde camera.
@@ -102,6 +106,13 @@ Voeg lokaal onderaan `app/web/index.html` van Bittle Studio, vóór `</body>`, d
 ```
 
 Start de prototypeserver met `BITTLE_STUDIO_SERIAL=1 bash software/run_prototype.sh`. Herlaad Bittle Studio op dezelfde laptop, verbind via **Bluetooth / USB serial** en laat het Studio-tabblad open. De VR-portal gebruikt dezelfde thumbstick- en knopmapping voor de fysieke Bittle. Studio toont de opdrachten in de seriële monitor.
+
+### BiBoard MLX90614 (Bluetooth) & MOSFET-pomp
+
+Voor gelijktijdige warmtetelemetrie en pompbesturing over Bluetooth / USB Serial via OpenCatEsp32 zijn twee headers voorzien in [`firmware/biboard_mlx90614/`](firmware/biboard_mlx90614/README.md):
+
+- `mlx90614_bittle.h`: leest de MLX90614 op 5 Hz uit met `cameraLockI2c`/`imuLockI2c` I2C-vergrendeling en 100 kHz SMBus, en stuurt `TEMP:obj=...,amb=...` naar `studio-serial.js`.
+- `pump_mosfet.h`: stuurt de MOSFET-waterpomp op **GPIO 25** aan (`W25 1`/`W25 0`) met een harde 5 s veiligheidstimeout (`MAX_SPRAY_MS = 5000`).
 
 ---
 

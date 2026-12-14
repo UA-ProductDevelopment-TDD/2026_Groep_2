@@ -8,6 +8,14 @@ Lees eerst de [`AGENTS.md`](../AGENTS.md) in de root voor het volledige project.
 
 Kinderen. De app moet speels zijn (Paw Patrol-look, Marshall de brandweerpup) en eenvoudig genoeg om zonder uitleg te gebruiken: grote knoppen, weinig tekst, duidelijke feedback.
 
+## Huidige status
+
+- De volledige Paw Patrol / Marshall SVG-assetset staat in [`marshall-ui-svg/`](marshall-ui-svg/README.md) (inclusief actieve `-gebruik`-animaties voor gsm en VR).
+- Deze assets zijn live geïntegreerd in het werkende prototype in [`software/server/static/`](../software/server/static/) (geserveerd via `/assets/ui`):
+  - **Gsm:** interactieve SVG-joystick, *hold-to-spray* spuitknop, waterboog, emotes (zit/sta, pootje), landscape fullscreen en iOS long-press bescherming.
+  - **VR (Meta Quest):** compacte SVG-badgebalk, richtvizier (`vizier-open` / `vizier-vergrendeld`), vuur- en waterbotmeter, en tweehandig spuiten (LT vergrendelen + RT ingedrukt houden).
+- De geplande **Vite + React + TypeScript**-app (hieronder) is nog niet aangemaakt; het prototype draait voorlopig in `software/server/static/`.
+
 ## Taken
 
 - **Besturing (actie 1, manueel):** livebeeld van de camera met een joystick om Marshall te sturen.
