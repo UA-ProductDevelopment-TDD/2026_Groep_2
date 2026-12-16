@@ -143,6 +143,6 @@ De MLX90614 zit in de nek van Marshall (op de plaats van een halsband) en hangt 
 ## Pomp (MOSFET op BiBoard)
 
 - **Pin:** Grove-poort **G1** van het BiBoard; in de firmware **GPIO 10** (`UART_TX2`, de `TX`-pin op de Grove `RX TX 5V GND`-poort van BiBoard V1), aangestuurd via `W10 1~` (aan) en `W10 0~` (uit).
-- **Schakeling:** Adafruit STEMMA MOSFET + Diode Driver. De firmware stuurt de pomp (CONJOIN CJWP08-AB03A11) met PWM om de spanning te verlagen.
+- **Schakeling:** Adafruit STEMMA MOSFET + Diode Driver (flyback-diode ingebouwd). De firmware stuurt de pomp (CONJOIN CJWP08-AB03A11) met PWM om de spanning te verlagen.
 - **Veiligheidstimeout:** `software/firmware/biboard_mlx90614/pump_mosfet.h` forceert een harde firmware-cutoff na **5 seconden** (`MAX_SPRAY_MS = 5000`), ook als de verbinding wegvalt. De server hanteert eveneens een 5 s limiet en zet de pomp meteen uit bij `stop` of verbindingsverlies.
 - **Waterniveau:** er komt geen waterniveausensor (beslissing #46). De server laat `water` tijdens het spuiten lineair leeglopen op basis van de leeglooptijd van de tank (20 ml). Die tijd wordt nog gemeten; tot dan is het **30 seconden** (`TANK_EMPTY_SECONDS = 30.0`).

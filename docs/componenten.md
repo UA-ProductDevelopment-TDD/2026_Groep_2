@@ -9,7 +9,7 @@ Stand van zaken op 2026-12-16: alle onderdelen zijn aanwezig. Komt er iets bij o
 | Petoi Bittle X met BiBoard V1 en batterij (2S, 7,4 V) | De robot | Aangestuurd via WiFi (WebSocket, poort 81) of Bluetooth/USB Serial via Bittle Studio. Voedt ook de camera en de pomp (beslissing #45) |
 | Seeed XIAO ESP32-S3 Sense | Camera op de kop | Streamt MJPEG-beeld over WiFi (`:81/stream`) naar de server (`software/firmware/xiao_camera/`). Alleen beeld, geen warmtedata |
 | DFRobot MLX90614 (I2C, adres 0x5A) | Warmtesensor voor de branddetectie (ja/nee) | In de nek, op de plaats van een halsband. Aangesloten op een Grove-poort van het BiBoard (I2C, GPIO 21/22). Variant (beeldhoek) nog onbekend |
-| Adafruit STEMMA MOSFET + Diode Driver | Schakelt de pomp | Op Grove-poort **G1** van het BiBoard (firmware: GPIO 10, `W10 1~`/`W10 0~`). PWM verlaagt de spanning voor de pomp |
+| Adafruit STEMMA MOSFET + Diode Driver | Schakelt de pomp | Op Grove-poort **G1** van het BiBoard (`TX`-pin, firmware: GPIO 10, `W10 1~`/`W10 0~`). Flyback-diode zit ingebouwd. PWM verlaagt de spanning voor de pomp |
 | Grove-kabels (uit de Grovekit) | Alle verbindingen | Getest. De rest van de Grovekit gebruiken we niet (beslissing #47) |
 
 Geen aparte 5V-voeding (buck-converter) en geen waterniveausensor: alles hangt aan de voeding van de Petoi, en het waterniveau wordt berekend uit de leeglooptijd van de tank (beslissingen #45 en #46).
