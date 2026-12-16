@@ -2,7 +2,7 @@
 
 De afspraken over hoe de onderdelen met elkaar praten. Het UI-team en het Software-team schrijven hun code apart (vaak met AI), dus dit bestand is de enige bron van waarheid. Wijzig eerst dit bestand, en pas daarna de code aan beide kanten.
 
-Status: **getest op de hardware** (Meta Quest 3, gsm, BiBoard V1, XIAO ESP32-S3 Sense, MLX90614 via WiFi of Bluetooth/Studio, MOSFET-pomp op G1/GPIO 10 en Marshall SVG UI). Op 2026-12-16 volgt een test van het volledige gebruik; wat daaruit komt, wordt hier bijgewerkt.
+**Getest met het bestaande prototype:** besturing op Meta Quest 3 en gsm met de Marshall SVG-interface, camerabeeld via de XIAO ESP32-S3 Sense, MLX90614-telemetrie via WiFi of Bluetooth/Studio en MOSFET-pompbesturing op de BiBoard V1 (G1/GPIO 10). De test van het volledige gebruik staat gepland voor 2026-12-16. De wijzigingen hieronder wachten nog op implementatie en een praktijktest.
 
 ### Nog aan te passen in de code
 
@@ -10,7 +10,7 @@ Dit bestand beschrijft de afspraak. Op deze punten loopt de code (`software/serv
 
 - **Turbo** (beslissing #39): `drive` heeft geen `turbo` meer en de grip doet niets meer. De code stuurt en verwerkt nog `turbo` (`ktrF`, `ktrL`, `ktrR`).
 - **Blusroutine** (beslissing #38): `extinguish` vervalt, net als de toestanden `searching`, `positioning` en `failed`. De code heeft nog de knop "Start Extinguish" en `simulate_extinguish_routine()`.
-- **Branddetectie** (beslissing #42): de app toont `detected` als ja/nee in plaats van een meter met `level`.
+- **Branddetectie** (beslissingen #42 en #50): vervang de meter met `level` door ‘brand’, ‘geen brand’ of ‘geen meting’, op basis van `source` en `detected`.
 
 ## Overzicht
 
@@ -57,7 +57,7 @@ Elk bericht is één JSON-object met een veld `type`.
 | `type` | Velden | Betekenis |
 |---|---|---|
 | `status` | `battery` (V), `water` (0–100 %), `connected` (`{ "biboard": bool, "camera": bool, "robot": bool }`), `control_target` (`studio` of `bittle`); optioneel `fps` (beelden per seconde van de camera), `gait` en `gait_name` (huidige gang, zoals bij `robot_gait`) | Meteen bij verbinding en elke seconde. `robot` geeft aan of het gekozen besturingsdoel bereikbaar is; `biboard` blijft de status van de fysieke verbinding. |
-| `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C), `source` (optioneel: `sensor`, `sim` of `none`) | Resultaat van de warmtesensor, minstens 2 keer per seconde. De app toont **`detected`** als ja/nee: brand of geen brand (beslissing #42). `detected` is `true` als `level` boven de drempel ligt; `level`, `temperature` en `ambient` blijven beschikbaar om te testen. `source` zegt waar de waarde vandaan komt: `sensor` is de echte MLX90614, `sim` de camerasimulator, `none` nog geen meting. |
+| `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C), `source` (optioneel: `sensor`, `sim` of `none`) | Brandtelemetrie, minstens 2 keer per seconde. Bij `source: sensor` (MLX90614) of `source: sim` (camerasimulator) toont de app ‘brand’ als `detected` waar is en ‘geen brand’ als het onwaar is. Vóór het eerste bericht, bij `source: none` of als `source` ontbreekt, toont de app ‘geen meting’. De server gebruikt `none` als geen van beide bronnen in de afgelopen 3 s een meting heeft aangeleverd. De laatste meetwaarden kunnen dan nog in het bericht staan. |
 | `extinguish_state` | `state`: `spraying`, `done`, `empty` | Voortgang van een spuitactie: `spraying` bij het begin (hier kan de app een geluidje of visuele feedback geven), `done` als de pomp stopt, `empty` als de tank op 0 % staat. |
 | `fire_out` | — | Het vuur is uit: de app speelt het blafgeluid en toont een melding. Wanneer de server dit stuurt, is nog te beslissen (er is geen blusroutine meer). |
 | `robot_gait` | `gait` (code zoals `kwkF`, `kbalance`), `name` (leesbare naam) | Huidige gang van de robot naar aanleiding van joystick of knoppen. |
@@ -68,7 +68,7 @@ Voorbeelden:
 { "type": "drive", "x": 0.4, "y": 0.8 }
 { "type": "spray", "active": true }
 { "type": "status", "battery": 7.4, "water": 60, "connected": { "biboard": true, "camera": true } }
-{ "type": "fire", "detected": true, "level": 72, "temperature": 48.6, "ambient": 23.4 }
+{ "type": "fire", "detected": true, "level": 72, "temperature": 48.6, "ambient": 23.4, "source": "sensor" }
 ```
 
 Binaire berichten op `/ws` zijn altijd JPEG-frames en komen alleen na `subscribe_frames`. Al het andere is JSON.
@@ -138,7 +138,7 @@ De MLX90614 zit in de nek van Marshall (op de plaats van een halsband) en hangt 
 - **Klok:** Tijdens de MLX90614 SMBus-uitlezing schakelt de firmware naar **100 kHz**, en keert daarna terug naar **400 kHz** voor de gyro.
 - **Telemetrie (WiFi-pad):** Het BiBoard stuurt metingen via HTTP-`POST` naar `http://<laptop-ip>:8000/api/sensor` (elke 250 ms = 4 Hz) met body `{ "temperature": 48.6, "ambient": 23.4 }`. Antwoord: `{ "ok": true, "level": 72 }`.
 - **Telemetrie (Bluetooth/Serial-pad via Studio):** `mlx90614_bittle.h` schrijft elke 200 ms (5 Hz) `TEMP:obj=<C>,amb=<C>` over `SerialBT`/`Serial`, wat `studio-serial.js` doorstuurt over `/ws/studio-serial`.
-- **Branddetectie (ja/nee):** De server berekent `level = min(100, round((delta / 35.0) * 100))` waarbij `delta = max(0, temperature - ambient)`. Vanaf level 45 wordt `fire_detected = true`. De app toont alleen dat ja/nee-resultaat (beslissing #42). De drempel van 45 is voorlopig en wordt vastgelegd na tests met een theelichtje.
+- **Branddetectie (ja/nee):** De server berekent `level = min(100, round((delta / 35.0) * 100))` waarbij `delta = max(0, temperature - ambient)`. Vanaf level 45 wordt `fire_detected = true`. De app toont dit ja/nee-resultaat bij een geldige bron (beslissingen #42 en #50). De drempel van 45 is voorlopig en wordt vastgelegd na tests met een theelichtje.
 
 ## Pomp (MOSFET op BiBoard)
 

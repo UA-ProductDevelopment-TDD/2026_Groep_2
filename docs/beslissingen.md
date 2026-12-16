@@ -41,7 +41,6 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 35 | 2026-12-14 | Spuitmond/waterbuisje langs de kop van de robot (voorwaarts richten) in plaats van tussen de achterpoten; geen plas-pose (`kpee`) of omdraaien meer om te blussen | Eenvoudiger en nauwkeuriger richten met het camerabeeld op de kop; de robot hoeft niet meer om te draaien of een plas-pose aan te nemen. |
 | 36 | 2026-12-14 | Pomppin verplaatst van GPIO 25 naar **GPIO 10** (`UART_TX2`, de `TX`-pin op de externe Grove `RX TX 5V GND`-poort van BiBoard V1.0), aangestuurd via `W10 1~`/`W10 0~` (vervangt pin uit #33) | Op BiBoard V1.0 zitten GPIO 25/26 aan de interne spraakmodule; de externe Grove `RX TX 5V GND`-connector gebruikt GPIO 9 (`RX`) en GPIO 10 (`TX`). |
 | 37 | 2026-12-14 | Waterpomp: **CONJOIN CJWP08-AB03A10 (3,3 V DC)** | Zeer compact en licht micro-membraanpompje met laag stroomverbruik (~95–120 mA); aangestuurd via MOSFET op GPIO 10 + flyback-diode op 3,3 V-voeding. |
-
 | 38 | 2026-12-16 | **Geen automatische blusroutine en geen aim assist.** Het kind bestuurt Marshall zelf en spuit manueel met de spuitknop (hold-to-spray, #34). Het bericht `extinguish` en de toestanden `searching` en `positioning` vervallen (vervangt de automatische blusroutine uit #13 en het open punt "aim assist") | Eenvoudiger en directer voor het kind: zelf sturen en zelf spuiten. Een automatische routine of aim assist is niet nodig |
 | 39 | 2026-12-16 | **Geen turbo meer.** De joystick kent alleen "lopen" of "stilstaan", met sturen links/rechts en achteruit. De draf (`ktrF`, `ktrL`, `ktrR`) via de grip vervalt (vervangt het turbo-deel van #19). De rest van de joystickmapping in `bittle_driver.py` is goedgekeurd | Eenvoudiger bediening; de draf voegt niets toe voor kinderen |
 | 40 | 2026-12-16 | Spuitmond: een **vastgelijmde naald in de neus** van Marshall (verfijnt #35) | Marshall richt met zijn neus op de vlam, dus het camerabeeld en de waterstraal kijken dezelfde kant op |
@@ -54,6 +53,7 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 47 | 2026-12-16 | Uit de Grovekit gebruiken we **alleen de kabels** | De andere Grove-onderdelen zijn niet nodig |
 | 48 | 2026-12-16 | Netwerk: een **gsm-hotspot** | Geen aparte router nodig; eduroam werkt niet |
 | 49 | 2026-12-16 | Besturing op **twee manieren**: via de gsm (joystick + spuitknop) en via de Meta Quest 3 (controllers) | Beide werken in het prototype; het kind of de begeleider kiest |
+| 50 | 2026-12-16 | Branddetectie toont ‘geen meting’ zolang de app geen `fire`-bericht heeft ontvangen of als `source` ontbreekt of `none` is (aanvulling op #42). | Bij het opstarten of wegvallen van telemetrie moet het kind kunnen zien dat er geen actuele brandmeting beschikbaar is. |
 
 ## Nog te beslissen
 

@@ -21,7 +21,7 @@ Kinderen. De app moet speels zijn (Paw Patrol-look, Marshall de brandweerpup) en
 - **Besturing:** livebeeld van de camera met een joystick om Marshall te sturen, op de gsm en in VR. Alleen lopen of stilstaan, geen turbo.
 - **Blussen (manueel):** een spuitknop die het kind ingedrukt houdt (hold-to-spray). Er is geen automatische blusroutine en geen aim assist. Bij het begin van het spuiten kan er een geluidje of visuele feedback komen (nog te beslissen).
 - **Feedback:** blafgeluid en een melding als het vuur uit is (wanneer precies is nog te beslissen). Waterniveau en batterij altijd zichtbaar.
-- **Branddetectie:** een ja/nee-aanduiding "brand / geen brand". Ze volgt het veld `detected` uit het `fire`-bericht. Er komt geen warmtebeeld over de video.
+- **Branddetectie:** ‘brand’ of ‘geen brand’ op basis van `detected`. Bij een ontbrekende of verouderde meting toont de app ‘geen meting’. De precieze betekenis van `source` staat in [de interfaceafspraken](../docs/interfaces.md#van-server-naar-app). Er komt geen warmtebeeld over de video.
 - **Noodstop:** een duidelijke stopknop.
 - **VR-versie:** dezelfde app op de Meta Quest 3, met het camerabeeld als scherm in de 3D-ruimte en besturing via de controllers.
 

@@ -15,7 +15,7 @@ Alles gebeurt manueel: het kind bestuurt Marshall zelf. Er is geen automatische 
 1. **Besturen en de brand zoeken.** Het kind bestuurt Marshall op twee manieren: met een joystick op een **gsm**, of met de controllers van een **Meta Quest 3**. Het ziet live wat de camera op zijn kop ziet. De joystick kent alleen lopen en stilstaan (met sturen en achteruit), geen turbo.
 2. **Blussen.** Het kind richt Marshalls neus op de vlam en houdt de spuitknop ingedrukt (hold-to-spray). Zolang de knop ingedrukt is, spuit de pomp, met een veiligheidstimeout van 5 s.
 3. **Feedback** in de app: blafgeluid en melding als het vuur uit is, waterniveau en batterij. Bij het begin van het spuiten kan er een geluidje of visuele feedback komen (nog te beslissen).
-4. **Branddetectie** in de app: een ja/nee-aanduiding "brand / geen brand" op basis van de warmtesensor in Marshalls nek. Er is geen warmtebeeld over de video.
+4. **Branddetectie** in de app: ‘brand’ of ‘geen brand’ op basis van de warmtesensor in Marshalls nek. Als er geen actuele meting is, toont de app ‘geen meting’ (beslissing #50). Er is geen warmtebeeld over de video.
 
 Cyclus: patrouilleren, brand vinden, richten, spuiten, verder patrouilleren.
 
