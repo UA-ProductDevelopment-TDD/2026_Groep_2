@@ -2,7 +2,15 @@
 
 De afspraken over hoe de onderdelen met elkaar praten. Het UI-team en het Software-team schrijven hun code apart (vaak met AI), dus dit bestand is de enige bron van waarheid. Wijzig eerst dit bestand, en pas daarna de code aan beide kanten.
 
-Status: **werkend prototype** (getest met Meta Quest, gsm, BiBoard V1, XIAO ESP32-S3 Sense, MLX90614 via WiFi of Bluetooth/Studio, MOSFET-pomp op GPIO 10 en Marshall SVG UI).
+Status: **getest op de hardware** (Meta Quest 3, gsm, BiBoard V1, XIAO ESP32-S3 Sense, MLX90614 via WiFi of Bluetooth/Studio, MOSFET-pomp op G1/GPIO 10 en Marshall SVG UI). Op 2026-12-16 volgt een test van het volledige gebruik; wat daaruit komt, wordt hier bijgewerkt.
+
+### Nog aan te passen in de code
+
+Dit bestand beschrijft de afspraak. Op deze punten loopt de code (`software/server/`) nog achter:
+
+- **Turbo** (beslissing #39): `drive` heeft geen `turbo` meer en de grip doet niets meer. De code stuurt en verwerkt nog `turbo` (`ktrF`, `ktrL`, `ktrR`).
+- **Blusroutine** (beslissing #38): `extinguish` vervalt, net als de toestanden `searching`, `positioning` en `failed`. De code heeft nog de knop "Start Extinguish" en `simulate_extinguish_routine()`.
+- **Branddetectie** (beslissing #42): de app toont `detected` als ja/nee in plaats van een meter met `level`.
 
 ## Overzicht
 
@@ -38,10 +46,9 @@ Elk bericht is één JSON-object met een veld `type`.
 
 | `type` | Velden | Betekenis |
 |---|---|---|
-| `drive` | `x`, `y`: getal van -1 tot 1; `turbo` (optioneel, bool) | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Herhaal de joystickstand tijdens het rijden maximaal 10 keer per seconde. Na 500 ms zonder nieuw rijbericht van de actieve bestuurder stuurt de server een stopcommando. Met `turbo: true` draaft de robot (`ktrF`, ...) in plaats van te stappen. |
-| `spray` | `active`: bool | Hold-to-spray pompbesturing op GPIO 10 (`W10 1~`/`W10 0~`). `active: true` zet de pomp aan (max. 5 s veiligheidstimeout, laat de 30 s watertank leeglopen); `active: false` zet de pomp meteen uit. |
-| `extinguish` | — | Start de automatische blusroutine (actie 2). |
-| `stop` | — | Noodstop. De server stopt de robot, zet de pomp meteen uit (`W10 0~`) en breekt elke actieve spuit- of blusroutine af, ook bij verbreking van de actieve besturingsverbinding. Een enkel `kbalance`-commando krijgt voorrang op een actieve WebSocket-taak op het BiBoard. |
+| `drive` | `x`, `y`: getal van -1 tot 1 | Joystickstand. `y` > 0 is vooruit, `x` > 0 is rechts. `0, 0` is stilstaan. Herhaal de joystickstand tijdens het rijden maximaal 10 keer per seconde. Na 500 ms zonder nieuw rijbericht van de actieve bestuurder stuurt de server een stopcommando. Er is geen turbo: de robot loopt of staat stil (beslissing #39). |
+| `spray` | `active`: bool | Hold-to-spray pompbesturing op G1/GPIO 10 (`W10 1~`/`W10 0~`). `active: true` zet de pomp aan (max. 5 s veiligheidstimeout, laat de watertank leeglopen); `active: false` zet de pomp meteen uit. Dit is de enige manier om te blussen: er is geen automatische blusroutine (beslissing #38). |
+| `stop` | — | Noodstop. De server stopt de robot, zet de pomp meteen uit (`W10 0~`) en breekt elke actieve spuitactie af, ook bij verbreking van de actieve besturingsverbinding. Een enkel `kbalance`-commando krijgt voorrang op een actieve WebSocket-taak op het BiBoard. |
 | `action` | `command`: string (bijv. `ksit`, `kup`, `khi`, `kbalance`, of `toggle_sit`) | Voert een van de genoemde commando’s uit. `toggle_sit` wisselt tussen zitten (`ksit`) en rechtstaan (`kup`). |
 | `subscribe_frames` | `enabled` (bool, standaard `true`) | Optioneel. Vraagt de server om het camerabeeld ook als binaire JPEG-frames over deze WebSocket te sturen (voor de VR-textuur). Een client die dit niet stuurt, krijgt alleen JSON. |
 
@@ -50,16 +57,16 @@ Elk bericht is één JSON-object met een veld `type`.
 | `type` | Velden | Betekenis |
 |---|---|---|
 | `status` | `battery` (V), `water` (0–100 %), `connected` (`{ "biboard": bool, "camera": bool, "robot": bool }`), `control_target` (`studio` of `bittle`); optioneel `fps` (beelden per seconde van de camera), `gait` en `gait_name` (huidige gang, zoals bij `robot_gait`) | Meteen bij verbinding en elke seconde. `robot` geeft aan of het gekozen besturingsdoel bereikbaar is; `biboard` blijft de status van de fysieke verbinding. |
-| `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C), `source` (optioneel: `sensor`, `sim` of `none`) | Resultaat van de warmtesensor, minstens 2 keer per seconde. `level` stuurt de branddetectiemeter: hoe hoger de temperatuur, hoe hoger `level`. `detected` is `true` als `level` boven de drempel ligt. `source` zegt waar de waarde vandaan komt: `sensor` is de echte MLX90614, `sim` de camerasimulator, `none` nog geen meting. |
-| `extinguish_state` | `state`: `searching`, `positioning`, `spraying`, `done`, `failed`, `empty` | Voortgang van de blusroutine of handmatige spuitactie (`empty` als de tank op 0 % staat). |
-| `fire_out` | — | Het vuur is uit: de app speelt het blafgeluid en toont een melding. |
-| `robot_gait` | `gait` (code zoals `kwkF`, `ktrF`, `kbalance`), `name` (leesbare naam), `turbo` (bool) | Huidige gang van de robot naar aanleiding van joystick of knoppen. |
+| `fire` | `detected` (bool), `level` (0–100), `temperature` (°C), `ambient` (°C), `source` (optioneel: `sensor`, `sim` of `none`) | Resultaat van de warmtesensor, minstens 2 keer per seconde. De app toont **`detected`** als ja/nee: brand of geen brand (beslissing #42). `detected` is `true` als `level` boven de drempel ligt; `level`, `temperature` en `ambient` blijven beschikbaar om te testen. `source` zegt waar de waarde vandaan komt: `sensor` is de echte MLX90614, `sim` de camerasimulator, `none` nog geen meting. |
+| `extinguish_state` | `state`: `spraying`, `done`, `empty` | Voortgang van een spuitactie: `spraying` bij het begin (hier kan de app een geluidje of visuele feedback geven), `done` als de pomp stopt, `empty` als de tank op 0 % staat. |
+| `fire_out` | — | Het vuur is uit: de app speelt het blafgeluid en toont een melding. Wanneer de server dit stuurt, is nog te beslissen (er is geen blusroutine meer). |
+| `robot_gait` | `gait` (code zoals `kwkF`, `kbalance`), `name` (leesbare naam) | Huidige gang van de robot naar aanleiding van joystick of knoppen. |
 
 Voorbeelden:
 
 ```json
 { "type": "drive", "x": 0.4, "y": 0.8 }
-{ "type": "extinguish" }
+{ "type": "spray", "active": true }
 { "type": "status", "battery": 7.4, "water": 60, "connected": { "biboard": true, "camera": true } }
 { "type": "fire", "detected": true, "level": 72, "temperature": 48.6, "ambient": 23.4 }
 ```
@@ -77,7 +84,6 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 | **Thumbstick Y >= 0.25** | Vooruit lopen | `kwkF` |
 | **Thumbstick Y >= 0.25 + X > 0.35** | Rechts afbuigen voorwaarts | `kwkR` |
 | **Thumbstick Y >= 0.25 + X < -0.35** | Links afbuigen voorwaarts | `kwkL` |
-| **Grip ingedrukt + Y >= 0.25** | Turbo draf vooruit / sturen | `ktrF`, `ktrR`, `ktrL` |
 | **Thumbstick Y <= -0.25** | Achteruit stappen | `kbk` (`kbkR`, `kbkL`) |
 | **Thumbstick \|Y\| < 0.25 & \|X\| > 0.30** | Ter plaatse draaien | `kwkR` / `kwkL` |
 | **Deadzone (straal < 0.18)** | Stilstaan in balans | `kbalance` |
@@ -90,7 +96,7 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 
 ## Prototype-server (`software/server/main.py`)
 
-- **Poorten:** HTTP op `8000` (browser, camera- en sensoringest) en HTTPS op `8443` (Meta Quest 2, WebXR). Beide delen dezelfde toestand.
+- **Poorten:** HTTP op `8000` (browser, camera- en sensoringest) en HTTPS op `8443` (Meta Quest 3, WebXR). Beide delen dezelfde toestand.
 - **Auto-Discovery:** Wanneer het BiBoard telemetrie post naar `/api/sensor`, detecteert de server het client-IP (`request.client.host`) en koppelt automatisch de achtergrond WebSocket `ws://<DOG_IP>:81`.
 - **Endpoints van de server:**
 
@@ -126,16 +132,17 @@ In de WebXR-omgeving (`https://<laptop-ip>:8443`):
 
 ## Server en Warmtesensor (MLX90614)
 
-De MLX90614 hangt aan de Grove I2C-poort van het BiBoard V1 (SDA = GPIO 21, SCL = GPIO 22).
+De MLX90614 zit in de nek van Marshall (op de plaats van een halsband) en hangt aan een Grove-poort van het BiBoard V1 via I2C (SDA = GPIO 21, SCL = GPIO 22). Hij meet alleen een temperatuur, geen beeld.
 
 - **Bus-synchronisatie:** De ESP32 IMU-taak (`taskIMU` op Core 0) en de sensor-loop delen dezelfde I2C-bus via `i2cBusMutex` (WiFi-sketch) of OpenCat's `cameraLockI2c` / `imuLockI2c` lock (`software/firmware/biboard_mlx90614/mlx90614_bittle.h`).
 - **Klok:** Tijdens de MLX90614 SMBus-uitlezing schakelt de firmware naar **100 kHz**, en keert daarna terug naar **400 kHz** voor de gyro.
 - **Telemetrie (WiFi-pad):** Het BiBoard stuurt metingen via HTTP-`POST` naar `http://<laptop-ip>:8000/api/sensor` (elke 250 ms = 4 Hz) met body `{ "temperature": 48.6, "ambient": 23.4 }`. Antwoord: `{ "ok": true, "level": 72 }`.
 - **Telemetrie (Bluetooth/Serial-pad via Studio):** `mlx90614_bittle.h` schrijft elke 200 ms (5 Hz) `TEMP:obj=<C>,amb=<C>` over `SerialBT`/`Serial`, wat `studio-serial.js` doorstuurt over `/ws/studio-serial`.
-- **Branddetectiemeter (`level`):** De server berekent `level = min(100, round((delta / 35.0) * 100))` waarbij `delta = max(0, temperature - ambient)`. Vanaf level 45 wordt `fire_detected = true`.
+- **Branddetectie (ja/nee):** De server berekent `level = min(100, round((delta / 35.0) * 100))` waarbij `delta = max(0, temperature - ambient)`. Vanaf level 45 wordt `fire_detected = true`. De app toont alleen dat ja/nee-resultaat (beslissing #42). De drempel van 45 is voorlopig en wordt vastgelegd na tests met een theelichtje.
 
 ## Pomp (MOSFET op BiBoard)
 
-- **Pin:** **GPIO 10** (`UART_TX2`, de `TX`-pin op de Grove `RX TX 5V GND`-poort van BiBoard V1), aangestuurd via `W10 1~` (aan) en `W10 0~` (uit).
+- **Pin:** Grove-poort **G1** van het BiBoard; in de firmware **GPIO 10** (`UART_TX2`, de `TX`-pin op de Grove `RX TX 5V GND`-poort van BiBoard V1), aangestuurd via `W10 1~` (aan) en `W10 0~` (uit).
+- **Schakeling:** Adafruit STEMMA MOSFET + Diode Driver. De firmware stuurt de pomp (CONJOIN CJWP08-AB03A11) met PWM om de spanning te verlagen.
 - **Veiligheidstimeout:** `software/firmware/biboard_mlx90614/pump_mosfet.h` forceert een harde firmware-cutoff na **5 seconden** (`MAX_SPRAY_MS = 5000`), ook als de verbinding wegvalt. De server hanteert eveneens een 5 s limiet en zet de pomp meteen uit bij `stop` of verbindingsverlies.
-- **Watertank-simulatie:** zolang er nog geen fysieke waterniveausensor is aangesloten, loopt `water` in de server tijdens het spuiten lineair leeg in **30 seconden** (`TANK_EMPTY_SECONDS = 30.0`).
+- **Waterniveau:** er komt geen waterniveausensor (beslissing #46). De server laat `water` tijdens het spuiten lineair leeglopen op basis van de leeglooptijd van de tank (20 ml). Die tijd wordt nog gemeten; tot dan is het **30 seconden** (`TANK_EMPTY_SECONDS = 30.0`).

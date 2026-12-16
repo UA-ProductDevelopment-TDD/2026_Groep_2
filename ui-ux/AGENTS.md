@@ -18,10 +18,10 @@ Kinderen. De app moet speels zijn (Paw Patrol-look, Marshall de brandweerpup) en
 
 ## Taken
 
-- **Besturing (actie 1, manueel):** livebeeld van de camera met een joystick om Marshall te sturen.
-- **Blussen (actie 2, automatisch):** een knop "blussen". Marshall zoekt de vlam, zet zich in positie en spuit. Toon de voortgang (zoeken, positioneren, spuiten, klaar). Dit wordt waarschijnlijk een aim assist: het kind mikt zelf en de robot helpt onopvallend bij. Nog niet beslist; zie de root-`AGENTS.md`.
-- **Feedback:** blafgeluid en een melding als het vuur uit is. Waterniveau en batterij altijd zichtbaar.
-- **Branddetectiemeter:** een meter die hoger staat naarmate de temperatuur hoger is. Hij volgt het veld `level` (0–100) uit het `fire`-bericht. Er komt geen warmtebeeld over de video.
+- **Besturing:** livebeeld van de camera met een joystick om Marshall te sturen, op de gsm en in VR. Alleen lopen of stilstaan, geen turbo.
+- **Blussen (manueel):** een spuitknop die het kind ingedrukt houdt (hold-to-spray). Er is geen automatische blusroutine en geen aim assist. Bij het begin van het spuiten kan er een geluidje of visuele feedback komen (nog te beslissen).
+- **Feedback:** blafgeluid en een melding als het vuur uit is (wanneer precies is nog te beslissen). Waterniveau en batterij altijd zichtbaar.
+- **Branddetectie:** een ja/nee-aanduiding "brand / geen brand". Ze volgt het veld `detected` uit het `fire`-bericht. Er komt geen warmtebeeld over de video.
 - **Noodstop:** een duidelijke stopknop.
 - **VR-versie:** dezelfde app op de Meta Quest 3, met het camerabeeld als scherm in de 3D-ruimte en besturing via de controllers.
 

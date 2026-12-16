@@ -26,7 +26,6 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 20 | 2026-11-09 | MLX90614 direct geïntegreerd in OpenCat-firmware met FreeRTOS `i2cBusMutex` & klokwisseling | Voorkomt dat de achtergrond-IMU-taak en de MLX90614 gelijktijdig de ESP32 I2C-bus benaderen (wat leidde tot `xQueueGenericSend queue.c:832` asserts). Schakelt tijdens MLX-lezen dynamisch naar 100 kHz SMBus en herstelt naar 400 kHz voor snelle gyro-sampling. |
 | 21 | 2026-11-09 | Automatische IP-detectie van de hond via inkomende `POST /api/sensor` telemetrie | Zodra Marshall opstart en zijn warmtemeting naar de server stuurt, leest de server het client-IP uit en verbindt direct met `ws://<DOG_IP>:81` voor draadloze, kabelvrije besturing. |
 | 22 | 2026-11-09 | Uitschakelen van Bluetooth (BLE en Classic SSP) in BiBoard OpenCat-firmware | Marshall wordt volledig via WiFi WebSocket bestuurd. Het deactiveren van dubbele Bluetooth-stacks spaart >80 KB RAM en voorkomt WiFi-radio interferentie en resets. |
-
 | 23 | 2026-11-30 | Rijcommando verloopt na 500 ms zonder vernieuwing. De server stopt bij verlies van de actieve besturingsverbinding. | De robot stopt ook als het loslaatbericht verloren gaat. Een kijker die wegvalt onderbreekt de bestuurder niet. Het BiBoard geeft een enkel balanscommando voorrang op een actieve WebSocket-taak. |
 | 24 | 2026-11-30 | De XIAO levert JPEG op VGA-resolutie (640 × 480) via HTTP MJPEG op poort 81. De prototypeserver haalt één stream op en geeft kijkers telkens het nieuwste beeld. | Sluit aan op de bestaande video-interface en het poortnummer van het Espressif-voorbeeld. VGA houdt de WiFi-belasting beperkt voor de eerste praktijktest. Warmtemetingen lopen via het BiBoard (beslissing #20). |
 | 25 | 2026-11-30 | De prototypeserver stuurt OpenCat-commando's naar de lokale Bittle Studio wanneer `BITTLE_STUDIO=1`. | Dezelfde VR-besturing en rijtimeout werken met de PyBullet-simulatie. In deze modus stuurt de server uitsluitend de simulatie aan, ook als een BiBoard telemetrie instuurt. |
@@ -43,12 +42,24 @@ Elke belangrijke keuze, met de reden erbij. Nieuwe beslissingen komen onderaan. 
 | 36 | 2026-12-14 | Pomppin verplaatst van GPIO 25 naar **GPIO 10** (`UART_TX2`, de `TX`-pin op de externe Grove `RX TX 5V GND`-poort van BiBoard V1.0), aangestuurd via `W10 1~`/`W10 0~` (vervangt pin uit #33) | Op BiBoard V1.0 zitten GPIO 25/26 aan de interne spraakmodule; de externe Grove `RX TX 5V GND`-connector gebruikt GPIO 9 (`RX`) en GPIO 10 (`TX`). |
 | 37 | 2026-12-14 | Waterpomp: **CONJOIN CJWP08-AB03A10 (3,3 V DC)** | Zeer compact en licht micro-membraanpompje met laag stroomverbruik (~95–120 mA); aangestuurd via MOSFET op GPIO 10 + flyback-diode op 3,3 V-voeding. |
 
+| 38 | 2026-12-16 | **Geen automatische blusroutine en geen aim assist.** Het kind bestuurt Marshall zelf en spuit manueel met de spuitknop (hold-to-spray, #34). Het bericht `extinguish` en de toestanden `searching` en `positioning` vervallen (vervangt de automatische blusroutine uit #13 en het open punt "aim assist") | Eenvoudiger en directer voor het kind: zelf sturen en zelf spuiten. Een automatische routine of aim assist is niet nodig |
+| 39 | 2026-12-16 | **Geen turbo meer.** De joystick kent alleen "lopen" of "stilstaan", met sturen links/rechts en achteruit. De draf (`ktrF`, `ktrL`, `ktrR`) via de grip vervalt (vervangt het turbo-deel van #19). De rest van de joystickmapping in `bittle_driver.py` is goedgekeurd | Eenvoudiger bediening; de draf voegt niets toe voor kinderen |
+| 40 | 2026-12-16 | Spuitmond: een **vastgelijmde naald in de neus** van Marshall (verfijnt #35) | Marshall richt met zijn neus op de vlam, dus het camerabeeld en de waterstraal kijken dezelfde kant op |
+| 41 | 2026-12-16 | Warmtesensor (MLX90614) zit **in de nek, op de plaats van een halsband**, en hangt aan een van de vier Grove-poorten (G) van het BiBoard via I2C (vervangt het sensordeel van #13) | De sensor wijst mee met de kop. Hij meet alleen een temperatuur, geen beeld, en stuurt zijn metingen via het BiBoard naar de laptop |
+| 42 | 2026-12-16 | Branddetectie wordt een **ja/nee-aanduiding** in plaats van een meter met een schaal (verfijnt #18) | De MLX90614 meet minder precies dan gehoopt; een duidelijke "brand / geen brand" werkt beter dan een glijdende meter |
+| 43 | 2026-12-16 | Pomp op Grove-poort **G1** van het BiBoard (in de firmware: GPIO 10, zie #36), geschakeld met een **Adafruit STEMMA MOSFET + Diode Driver** en **PWM** om de spanning voor de pomp te verlagen | De pomp krijgt zo een lagere spanning zonder aparte voeding |
+| 44 | 2026-12-16 | Waterpomp: **CONJOIN CJWP08-AB03A11** (vervangt het type uit #37) | Dit is de pomp die we hebben |
+| 45 | 2026-12-16 | **Geen aparte 5V-voeding** (buck-converter); alles wordt gevoed vanuit de voeding van de Petoi | Minder onderdelen en gewicht |
+| 46 | 2026-12-16 | **Geen waterniveausensor.** We meten hoe lang de volle tank (20 ml) erover doet om leeg te spuiten, en de server rekent het waterniveau uit met die tijd | Geen extra onderdelen of draden in het water nodig |
+| 47 | 2026-12-16 | Uit de Grovekit gebruiken we **alleen de kabels** | De andere Grove-onderdelen zijn niet nodig |
+| 48 | 2026-12-16 | Netwerk: een **gsm-hotspot** | Geen aparte router nodig; eduroam werkt niet |
+| 49 | 2026-12-16 | Besturing op **twee manieren**: via de gsm (joystick + spuitknop) en via de Meta Quest 3 (controllers) | Beide werken in het prototype; het kind of de begeleider kiest |
+
 ## Nog te beslissen
 
-- Of het blussen voor de einddemo automatisch blijft, een **aim assist** wordt (het kind stuurt en mikt zelf, de robot helpt onopvallend bij), of manueel *hold-to-spray* blijft. Hold-to-spray werkt nu op gsm en VR; wordt het aim assist, dan veranderen `extinguish` en `extinguish_state` in `docs/interfaces.md`.
-- Blusroutine als eigen firmware-commando, of als reeks commando's vanaf de server.
-- Welke andere onderdelen uit de Grovekit bruikbaar zijn.
-- De fysieke waterniveausensor (momenteel gesimuleerd met een 30 s timer).
-- De schaal van de branddetectiemeter, na tests met een theelichtje.
+- Wanneer de app "het vuur is uit" meldt (blafgeluid, bericht `fire_out`), nu er geen automatische blusroutine meer is.
+- Welk geluid of welke visuele feedback er in VR (en op de gsm) komt wanneer het kind begint te spuiten.
+- De drempel voor "brand / geen brand", na tests met een theelichtje.
+- De leeglooptijd van de tank (20 ml), na een test. Tot dan rekent de server met 30 s.
 - Welke variant van de MLX90614 we hebben (BAA = 90°, DCC = 35°, DCI = 5° beeldhoek). Bij 90° helpt een geprint buisje om de beeldhoek te verkleinen.
 - Maximaal gewicht op de Bittle X.

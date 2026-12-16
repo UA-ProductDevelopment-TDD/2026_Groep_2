@@ -11,7 +11,8 @@ Wat we bouwen, de architectuur en de afspraken staan in [AGENTS.md](AGENTS.md). 
 Er draait een werkend prototype op de FastAPI-server in [`software/`](software/README.md):
 
 - **Video & VR/gsm-portaal:** livebeeld van de XIAO ESP32-S3 Sense, de Bittle Studio-viewport (**Perspective** en **Dog POV**) of de camerasimulator, met gsm- en WebXR-besturing en de Marshall SVG UI-assets uit [`ui-ux/marshall-ui-svg/`](ui-ux/marshall-ui-svg/README.md).
-- **Robot & sensoren:** besturing via Bittle Studio (simulatie of fysieke Bluetooth/USB serial) of BiBoard WiFi WebSocket, DFRobot MLX90614-warmtesensor op het BiBoard (Bluetooth/Serial & WiFi) en MOSFET-pompbesturing op GPIO 10 (`TX` op Grove `RX TX 5V GND`) met 5 s veiligheidstimeout.
+- **Robot & sensoren:** besturing via Bittle Studio (simulatie of fysieke Bluetooth/USB serial) of BiBoard WiFi WebSocket, DFRobot MLX90614-warmtesensor op het BiBoard (Bluetooth/Serial & WiFi) en MOSFET-pompbesturing op Grove-poort G1 (GPIO 10) met 5 s veiligheidstimeout.
+- **Blussen:** manueel. Het kind stuurt Marshall via de gsm of de Meta Quest 3 en houdt de spuitknop ingedrukt; het water komt uit een spuitnaald in de neus.
 
 ## Teams
 
